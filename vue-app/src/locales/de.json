@@ -373,7 +373,10 @@
       "title": "Aktuelle Kalibrierung",
       "dscr": "Die aktuell verwendeten Kalibrations-Parameter.",
       "btnDscr": "Stellt die Standard-Kalibrierung wieder her.",
-      "confirmMessage": "Kalibrierung auf Werkseinstellungen zurücksetzen?\n\nFür eine genaue Positionsanzeige ist eine individuelle Kalibrierung auf jeden Fall erforderlich!"
+      "confirmMessage": "Kalibrierung auf Werkseinstellungen zurücksetzen?\n\nFür eine genaue Positionsanzeige ist eine individuelle Kalibrierung auf jeden Fall erforderlich!",
+      "direction": "Potentiometer",
+      "normal": "Spannung steigt mit dem Winkel",
+      "inverted": "invertiert, Spannung fällt mit dem Winkel"
     },
     "title": "Rotor-Kalibrierung",
     "dscr": "Damit RotorControl die richtige Position anzeigt, muss er kalibiert werden. Wähle entweder die geführte Kalibrierung, oder gebe die Parameter manuell ein.",
@@ -387,13 +390,13 @@
       "step5": "Danach drücke auf \"Bestätigen\".",
       "confirmPosBtnDscr": "Position {pos} bestätigen.",
       "confirmBtnDscr": "Kalibrations-Parameter bestätigen und anwenden.",
-      "errorVoltage": "Position 2 Spannung darf nicht kleiner oder gleich Position 1 Spannung sein.\n\nDer Rotor muss VOR der Eingabe der Winkel auf die entsprechenden Positionsbereiche gedreht werden."
+      "errorVoltage": "Die Spannungen an Position 1 und Position 2 unterscheiden sich um weniger als {min} V.\n\nDer Rotor muss VOR der Eingabe der Winkel auf die entsprechenden Positionsbereiche gedreht werden."
     },
     "manual": {
-      "dscr": "Hier können die Kalibrations-Parameter manuell eingegeben werden. Dabei muss {comparison} gelten. Die Parameter werden auf 4 Dezimalstellen gerundet.",
+      "dscr": "Hier können die Kalibrations-Parameter manuell eingegeben werden. Dabei muss {comparison} gelten. Die Spannung darf von Position 1 zu Position 2 steigen oder fallen, ein invertiert angeschlossenes Potentiometer wird also unterstützt. Die Parameter werden auf 4 Dezimalstellen gerundet.",
       "btnDscr": "Kalibrations-Parameter bestätigen und anwenden.",
       "errorAngle": "Position 2 Azimuth darf nicht kleiner oder gleich Position 1 Azimuth sein.",
-      "errorVoltage": "Position 2 Spannung darf nicht kleiner oder gleich Position 1 Spannung sein."
+      "errorVoltage": "Die Spannungen von Position 1 und Position 2 dürfen nicht gleich sein."
     }
   },
   "update": {

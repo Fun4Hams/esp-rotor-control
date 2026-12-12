@@ -188,14 +188,20 @@ namespace Rotor {
     // => Set calibration, distribute new state to clients
     void RotorController::setCalibration(const float u1, const float u2,
                                          const float a1, const float a2) {
-        rotor.calibrate(u1, u2, a1, a2);
+        if (!rotor.calibrate(u1, u2, a1, a2)) {
+            // Send the unchanged calibration back, so clients show what is in use
+            messenger.sendCalibration();
+            Serial.println("[Rotor] Error: Invalid calibration, both points must differ in voltage and angle.");
+            return;
+        }
         messenger.sendCalibration();
         if (verbose) {
             Serial.print("[Rotor] Set calibration: ");
             Serial.print(u1, 4); Serial.print(" V | ");
             Serial.print(u2, 4); Serial.print(" V | ");
             Serial.print(a1, 2); Serial.print("° | ");
-            Serial.print(a2, 2); Serial.println("°.");
+            Serial.print(a2, 2); Serial.print("°");
+            Serial.println(rotor.isCalibrationInverted() ? " (inverted potentiometer)." : ".");
         }
     }
 

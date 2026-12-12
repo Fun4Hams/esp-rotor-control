@@ -275,9 +275,14 @@ const isAutoConfirmEnabled = computed(() => {
 
 // Confirm Calibration
 // -------------------
+// Minimum voltage difference between both positions. They are several hundred
+// degrees apart, so a smaller difference means the rotor was not turned.
+// The voltage may rise or fall with the angle (potentiometer wired inversely).
+const MIN_VOLT_DIFF = 0.05;
+
 function testNewParams() {
-  if (pos2Adc.value <= pos1Adc.value) {
-    alert(t('calibration.guided.errorVoltage'));
+  if (Math.abs(pos2Adc.value - pos1Adc.value) < MIN_VOLT_DIFF) {
+    alert(t('calibration.guided.errorVoltage', { min: MIN_VOLT_DIFF }));
     return false;
   } else {
     return true;

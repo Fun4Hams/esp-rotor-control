@@ -18,6 +18,14 @@
 // Default voltage divider: Rotor -- 100k -- ADC -- 35k -- GND
 #define DEFAULT_DIVIDER_R1 100000.0f
 #define DEFAULT_DIVIDER_R2 35000.0f
+// Default calibration (ADC input voltages)
+#define DEFAULT_CAL_U1 0.2113f
+#define DEFAULT_CAL_U2 2.73f
+#define DEFAULT_CAL_A1 30.0f
+#define DEFAULT_CAL_A2 445.0f
+// Minimum difference between the two calibration points
+#define CAL_MIN_VOLT_DIFF 0.001f
+#define CAL_MIN_ANGLE_DIFF 0.1f
 
 // PWM (LEDC) config for rotation pins
 #define PWM_MODE LEDC_LOW_SPEED_MODE
@@ -172,10 +180,10 @@ namespace Rotor {
     void Rotation::loadCalibration() {
         bool prefs_exists = cal_prefs.begin("calPrefs", true);
         // Calibration voltages are ADC input voltages
-        calibration.u1 = cal_prefs.getFloat("u1", 0.2113f);
-        calibration.u2 = cal_prefs.getFloat("u2", 2.73f);
-        calibration.a1 = cal_prefs.getFloat("a1", 30.0f);
-        calibration.a2 = cal_prefs.getFloat("a2", 445.0f);
+        calibration.u1 = cal_prefs.getFloat("u1", DEFAULT_CAL_U1);
+        calibration.u2 = cal_prefs.getFloat("u2", DEFAULT_CAL_U2);
+        calibration.a1 = cal_prefs.getFloat("a1", DEFAULT_CAL_A1);
+        calibration.a2 = cal_prefs.getFloat("a2", DEFAULT_CAL_A2);
         calibration.offset = cal_prefs.getFloat("offset", 0.0f);
         divider.r1 = cal_prefs.getFloat("r1", DEFAULT_DIVIDER_R1);
         divider.r2 = cal_prefs.getFloat("r2", DEFAULT_DIVIDER_R2);
@@ -192,27 +200,59 @@ namespace Rotor {
             Serial.println("[Rotor] Migrated calibration to ADC input voltages.");
         }
 
+        // A stored calibration with identical points would divide by zero
+        bool repaired = false;
+        if (!isValidCalibration(calibration.u1, calibration.u2, calibration.a1, calibration.a2)) {
+            calibration.u1 = DEFAULT_CAL_U1;
+            calibration.u2 = DEFAULT_CAL_U2;
+            calibration.a1 = DEFAULT_CAL_A1;
+            calibration.a2 = DEFAULT_CAL_A2;
+            repaired = true;
+            Serial.println("[Rotor] Error: Stored calibration invalid, using default calibration.");
+        }
+
         applyCalibration();
-        if (!prefs_exists || migrated) {
+        if (!prefs_exists || migrated || repaired) {
             saveCalibration();
         }
     }
 
-    // => Calculate gradient and offset from calibration factors
+    // => Calculate gradient and offset from calibration factors.
+    // Linear through both points, so the gradient is negative if the
+    // potentiometer is wired inversely (voltage falls as the angle rises).
     void Rotation::applyCalibration() {
         calibration.d_grad = (calibration.a2 - calibration.a1) / (calibration.u2 - calibration.u1);
-        calibration.u_0 = calibration.a1 - ((calibration.a2 - calibration.a1) / (calibration.u2 - calibration.u1) * calibration.u1);
+        calibration.u_0 = calibration.a1 - calibration.d_grad * calibration.u1;
     }
 
-    // => Set calibration factors and apply and save
-    void Rotation::calibrate(const float u1, const float u2,
+    // => Return wether two calibration points define a usable calibration
+    bool Rotation::isValidCalibration(const float u1, const float u2,
+                                      const float a1, const float a2) {
+        if (!isfinite(u1) || !isfinite(u2) || !isfinite(a1) || !isfinite(a2)) {
+            return false;
+        }
+        return fabsf(u2 - u1) >= CAL_MIN_VOLT_DIFF
+            && fabsf(a2 - a1) >= CAL_MIN_ANGLE_DIFF;
+    }
+
+    // => Return wether the position voltage falls with increasing angle
+    bool Rotation::isCalibrationInverted() const {
+        return calibration.d_grad < 0.0f;
+    }
+
+    // => Set calibration factors and apply and save, false if invalid
+    bool Rotation::calibrate(const float u1, const float u2,
                              const float a1, const float a2) {
+        if (!isValidCalibration(u1, u2, a1, a2)) {
+            return false;
+        }
         calibration.u1 = u1;
         calibration.u2 = u2;
         calibration.a1 = a1;
         calibration.a2 = a2;
         applyCalibration();
         saveCalibration();
+        return true;
     }
 
 

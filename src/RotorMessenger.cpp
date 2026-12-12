@@ -84,6 +84,7 @@ namespace Rotor {
         doc["a2"] = round(rotor_ptr->rotor.calibration.a2 * 10000.0) / 10000.0;
         doc["u2"] = round(rotor_ptr->rotor.calibration.u2 * 10000.0) / 10000.0;
         doc["offset"] = rotor_ptr->rotor.calibration.offset;
+        doc["inverted"] = rotor_ptr->rotor.isCalibrationInverted();
         doc["r1"] = rotor_ptr->rotor.divider.r1;
         doc["r2"] = rotor_ptr->rotor.divider.r2;
         serializeJson(doc, msg_buffer);

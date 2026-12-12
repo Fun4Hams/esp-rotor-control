@@ -101,8 +101,17 @@ namespace Rotor {
         // => Initialistion, call from setup()
         bool init();
 
-        // => Set calibration factors and apply and save
-        void calibrate(const float u1, const float u2,
+        // => Return wether two calibration points define a usable calibration.
+        // The voltage may rise or fall with the angle (potentiometer wired
+        // either way round), but both points must be distinct.
+        static bool isValidCalibration(const float u1, const float u2,
+                                       const float a1, const float a2);
+
+        // => Return wether the position voltage falls with increasing angle
+        bool isCalibrationInverted() const;
+
+        // => Set calibration factors and apply and save, false if invalid
+        bool calibrate(const float u1, const float u2,
                        const float a1, const float a2);
 
         // => Set constant angle-offset and save calibration
