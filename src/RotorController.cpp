@@ -10,7 +10,6 @@
 
 
 namespace Rotor {
-    const String directions[2] = {"CCW", "CW"};
 
     // ******************************
     // Define RotorController members
@@ -19,6 +18,7 @@ namespace Rotor {
     // => Initialisation, called from setup()
     bool RotorController::init() {
         bool rotorInitSuccess = rotor.init();
+        auto_rot.min_distance = cfg.min_distance;
 
         // Restore max speed from PREFS
         loadMaxSpeed();
@@ -36,29 +36,60 @@ namespace Rotor {
         return rotorInitSuccess;
     }
 
+    // => Enable / disable an optional axis
+    void RotorController::setEnabled(const bool enable) {
+        if (!enable) {
+            stop();
+        }
+        bool success = rotor.setEnabled(enable);
+        if (enable && success) {
+            rotor.update();
+            previous.last_angle = rotor.last_angle;
+            previous.last_ms = rotor.last_ms;
+            setCurrentSpeed(max_speed);
+        }
+        Serial.print(cfg.tag);
+        Serial.println(success ? (enable ? " Enabled." : " Disabled.") : " Error: Could not be enabled.");
+    }
+
+    // => Set ADS1115 input of the position voltage
+    void RotorController::setADCChannel(const uint8_t channel) {
+        bool success = rotor.setADCChannel(channel);
+        Serial.print(cfg.tag);
+        Serial.print(success ? " Set ADC input: A" : " ADC input rejected: A");
+        Serial.println(channel);
+    }
+
     // --------
     // Commands
     // --------
 
     // => Start rotating in given direction, distribute new state to clients
     void RotorController::startRotation(const uint8_t dir) {
+        if (!isEnabled()) {
+            return;
+        }
         if (!is_rotating) {
             direction = dir;
             is_rotating = true;
             rotor.startRotation(direction);
             messenger.sendLastRotation(false);
             if (verbose) {
-                Serial.print("[Rotor] Started rotation (");
-                Serial.print(directions[dir]);
+                Serial.print(cfg.tag);
+                Serial.print(" Started rotation (");
+                Serial.print(cfg.dir_names[dir]);
                 Serial.println(").");
             }
         } else {
-            if (verbose) { Serial.println("[Rotor] Can't start rotation, already rotating."); }
+            if (verbose) { Serial.print(cfg.tag); Serial.println(" Can't start rotation, already rotating."); }
         }
     }
 
     // => Stop rotor, distribute new state to clients
     void RotorController::stop(const bool distribute) {
+        if (!isEnabled()) {
+            return;
+        }
         rotor.stopRotor();
         if (is_rotating) {
             is_rotating = false;
@@ -75,9 +106,9 @@ namespace Rotor {
                 messenger.sendLastRotation(false);
             }
 
-            if (verbose) { Serial.println("[Rotor] Stopped rotation."); }
+            if (verbose) { Serial.print(cfg.tag); Serial.println(" Stopped rotation."); }
         } else {
-            if (verbose) { Serial.println("[Rotor] Is already stationary."); }
+            if (verbose) { Serial.print(cfg.tag); Serial.println(" Is already stationary."); }
         }
     }
 
@@ -93,7 +124,7 @@ namespace Rotor {
         }
 
         if (verbose) { 
-            Serial.print("[Rotor] Set max speed (");
+            Serial.print(cfg.tag); Serial.print(" Set max speed (");
             Serial.print(max_speed);
             Serial.println(" %)."); 
         }
@@ -106,7 +137,7 @@ namespace Rotor {
     // => Save max speed to PREFS
     void RotorController::saveMaxSpeed() const {
         Preferences prefs;
-        prefs.begin("ctrlPrefs", false);
+        prefs.begin(cfg.ctrl_prefs, false);
         prefs.putUChar("maxSpeed", max_speed);
         prefs.end();
     }
@@ -114,7 +145,7 @@ namespace Rotor {
     // => Load max speed from PREFS
     void RotorController::loadMaxSpeed() {
         Preferences prefs;
-        prefs.begin("ctrlPrefs", true);
+        prefs.begin(cfg.ctrl_prefs, true);
         max_speed = prefs.getUChar("maxSpeed", 0);
         prefs.end();
         if (max_speed > 100) { max_speed = 100; }
@@ -143,7 +174,7 @@ namespace Rotor {
         setCurrentSpeed(smooth_speed_active ? current_speed : max_speed);
 
         if (verbose) {
-            Serial.print("[Rotor] Speed control via ");
+            Serial.print(cfg.tag); Serial.print(" Speed control via ");
             Serial.println(enable ? "PWM." : "DAC.");
         }
     }
@@ -152,7 +183,8 @@ namespace Rotor {
     void RotorController::setPWMFreq(const uint32_t freq) {
         bool success = rotor.setPWMFreq(freq);
         if (verbose) {
-            Serial.print(success ? "[Rotor] Set PWM frequency: " : "[Rotor] PWM frequency rejected: ");
+            Serial.print(cfg.tag);
+            Serial.print(success ? " Set PWM frequency: " : " PWM frequency rejected: ");
             Serial.print(freq);
             Serial.println(" Hz.");
         }
@@ -162,7 +194,8 @@ namespace Rotor {
     void RotorController::setReverseDelay(const uint32_t delay_ms) {
         bool success = rotor.setReverseDelay(delay_ms);
         if (verbose) {
-            Serial.print(success ? "[Rotor] Set reverse delay: " : "[Rotor] Reverse delay rejected: ");
+            Serial.print(cfg.tag);
+            Serial.print(success ? " Set reverse delay: " : " Reverse delay rejected: ");
             Serial.print(delay_ms);
             Serial.println(" ms.");
         }
@@ -172,7 +205,8 @@ namespace Rotor {
     void RotorController::setRotationRange(const int16_t min, const int16_t max) {
         bool success = rotor.setRotationRange(min, max);
         if (verbose) {
-            Serial.print(success ? "[Rotor] Set rotation range: " : "[Rotor] Rotation range rejected: ");
+            Serial.print(cfg.tag);
+            Serial.print(success ? " Set rotation range: " : " Rotation range rejected: ");
             Serial.print(min);
             Serial.print("° to ");
             Serial.print(max);
@@ -191,12 +225,12 @@ namespace Rotor {
         if (!rotor.calibrate(u1, u2, a1, a2)) {
             // Send the unchanged calibration back, so clients show what is in use
             messenger.sendCalibration();
-            Serial.println("[Rotor] Error: Invalid calibration, both points must differ in voltage and angle.");
+            Serial.print(cfg.tag); Serial.println(" Error: Invalid calibration, both points must differ in voltage and angle.");
             return;
         }
         messenger.sendCalibration();
         if (verbose) {
-            Serial.print("[Rotor] Set calibration: ");
+            Serial.print(cfg.tag); Serial.print(" Set calibration: ");
             Serial.print(u1, 4); Serial.print(" V | ");
             Serial.print(u2, 4); Serial.print(" V | ");
             Serial.print(a1, 2); Serial.print("° | ");
@@ -210,7 +244,7 @@ namespace Rotor {
         rotor.setAngleOffset(offset);
         messenger.sendCalibration();
         if (verbose) {
-            Serial.print("[Rotor] Set angle offset: ");
+            Serial.print(cfg.tag); Serial.print(" Set angle offset: ");
             Serial.print(offset);
             Serial.println("°.");
         }
@@ -219,9 +253,9 @@ namespace Rotor {
     // => Set voltage divider resistor values in Ohm
     void RotorController::setDivider(const float r1, const float r2) {
         if (!rotor.setDivider(r1, r2)) {
-            Serial.println("[Rotor] Error: Invalid voltage divider values.");
+            Serial.print(cfg.tag); Serial.println(" Error: Invalid voltage divider values.");
         } else if (verbose) {
-            Serial.print("[Rotor] Set voltage divider: R1 = ");
+            Serial.print(cfg.tag); Serial.print(" Set voltage divider: R1 = ");
             Serial.print(r1, 0); Serial.print(" Ohm | R2 = ");
             Serial.print(r2, 0); Serial.println(" Ohm.");
         }
@@ -235,9 +269,13 @@ namespace Rotor {
     void RotorController::rotateTo(const float target_angle,
                                    const bool use_overlap,
                                    const bool use_smooth_speed) {
+        if (!isEnabled()) {
+            return;
+        }
+
         // Reject targets outside of the rotation range
         if (!isValidTarget(target_angle)) {
-            Serial.print("[Rotor] Auto-rotation request denied. Target out of range (");
+            Serial.print(cfg.tag); Serial.print(" Auto-rotation request denied. Target out of range (");
             Serial.print(rotor.getMinAngle());
             Serial.print(" to ");
             Serial.print(rotor.getMaxAngle());
@@ -256,7 +294,7 @@ namespace Rotor {
 
         // Target angle can also be reached with ±360° if that stays within the
         // rotation range (overlap regions below 0° and above 360°) -> choose the closest one.
-        if (use_overlap) {
+        if (use_overlap && cfg.has_overlap) {
             for (int k = -2; k <= 2; k++) {
                 const float alt = target_angle + k * 360.0f;
                 if (k != 0 && alt >= min_angle && alt <= max_angle &&
@@ -272,7 +310,7 @@ namespace Rotor {
         // Do nothing if distance to target is too small
         if (abs_distance < auto_rot.min_distance) {
             if (verbose) {
-                Serial.print("[Rotor] Auto-rotation request denied. Target too close to current position.");
+                Serial.print(cfg.tag); Serial.print(" Auto-rotation request denied. Target too close to current position.");
             }
             return;
         }
@@ -300,14 +338,15 @@ namespace Rotor {
 
         // Serial output
         if (verbose) {
-            Serial.print("[Rotor] Auto-rotation request: Target: ");
+            Serial.print(cfg.tag);
+            Serial.print(" Auto-rotation request: Target: ");
             Serial.print(target_angle, 1);
             Serial.print("° | Computed target: " );
             Serial.print(current_angle + distance);
             Serial.print("° | Direction: ");
-            Serial.print(directions[target_dir]);
+            Serial.print(cfg.dir_names[target_dir]);
             Serial.print(" | Use OL: ");
-            Serial.print(use_overlap);
+            Serial.print(use_overlap && cfg.has_overlap);
             Serial.print(" | Smooth speed: ");
             Serial.print(use_smooth_speed);
             if (use_smooth_speed) {
@@ -349,7 +388,7 @@ namespace Rotor {
             (direction == 1 && rotor.last_angle >= auto_rotation_target - auto_rot.tolerance)) {
             stop();
             if (verbose) {
-                Serial.print("[Rotor] Auto-rotation target (");
+                Serial.print(cfg.tag); Serial.print(" Auto-rotation target (");
                 Serial.print(auto_rotation_target);
                 Serial.print("°) reached with: ");
                 Serial.print(rotor.getAngle());
@@ -364,7 +403,7 @@ namespace Rotor {
             if (auto_rot.timeout_counter >= 4) {
                 stop();
                 if (verbose) {
-                    Serial.println("[Rotor] Auto-rotation aborted. Rotor stopped before reaching target.");
+                    Serial.print(cfg.tag); Serial.println(" Auto-rotation aborted. Rotor stopped before reaching target.");
                 }
             }
 
@@ -385,7 +424,7 @@ namespace Rotor {
 
             // Serial output
             if (verbose) {
-                Serial.print("[Rotor] Speed (");
+                Serial.print(cfg.tag); Serial.print(" Speed (");
                 Serial.printf("%3d", new_speed);
                 Serial.print("%) | Distances: ");
                 Serial.printf("%5.1f", abs(rotor.last_angle - speed_ramp.start_angle));
@@ -434,6 +473,9 @@ namespace Rotor {
     // => Update rotor values from ADC and calculate angular speed
     // ***********************************************************
     void RotorController::update(bool with_angular_speed) {
+        if (!isEnabled()) {
+            return;
+        }
         rotor.update();
 
         // Calculate angular speed
@@ -457,4 +499,5 @@ namespace Rotor {
     }
 }
 
-Rotor::RotorController rotor_ctrl;
+Rotor::RotorController rotor_ctrl(Rotor::azimuth_axis);
+Rotor::RotorController elev_ctrl(Rotor::elevation_axis);

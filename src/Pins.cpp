@@ -12,22 +12,42 @@ uint8_t wifi_led_pin = default_wifi_led_pin;
 uint8_t multi_button_pin = default_multi_button_pin;
 uint8_t rot_pins[2] = {default_rot_pins[0], default_rot_pins[1]};
 uint8_t speed_pin = default_speed_pin;
+uint8_t el_pins[2] = {default_el_pins[0], default_el_pins[1]};
+uint8_t el_speed_pin = default_el_speed_pin;
 uint8_t sda_pin = default_sda_pin;
 uint8_t scl_pin = default_scl_pin;
 
 namespace Pins {
 
     // Pin functions
-    enum { LED, BUTTON, CCW, CW, SPEED, SDA_, SCL_, N_PINS };
+    // Order is the storage layout, new functions are appended
+    enum { LED, BUTTON, CCW, CW, SPEED, SDA_, SCL_, EL_DOWN, EL_UP, EL_SPEED, N_PINS };
+
+    // Number of pins stored by firmware versions without elevation rotor
+    const uint8_t N_PINS_LEGACY = EL_DOWN;
 
     // JSON keys
-    const char* const keys[N_PINS] = {"led", "button", "ccw", "cw", "speed", "sda", "scl"};
+    const char* const keys[N_PINS] = {"led", "button", "ccw", "cw", "speed", "sda", "scl", "elDown", "elUp", "elSpeed"};
 
     const uint8_t defaults[N_PINS] = {
         default_wifi_led_pin, default_multi_button_pin,
         default_rot_pins[0], default_rot_pins[1],
-        default_speed_pin, default_sda_pin, default_scl_pin
+        default_speed_pin, default_sda_pin, default_scl_pin,
+        default_el_pins[0], default_el_pins[1], default_el_speed_pin
     };
+
+    // Free pins tried for the elevation rotor (defaults first), see assignFreeElPins()
+    const uint8_t el_candidates[] = {default_el_pins[0], default_el_pins[1], 18, 23, 27};
+
+    // => Is function a speed voltage (DAC) output?
+    bool isSpeed(const uint8_t function) {
+        return function == SPEED || function == EL_SPEED;
+    }
+
+    // => Is function a rotation output (active-low relay driver)?
+    bool isRotation(const uint8_t function) {
+        return function == CCW || function == CW || function == EL_DOWN || function == EL_UP;
+    }
 
     uint8_t active[N_PINS];     // Pins in use
     uint8_t stored[N_PINS];     // Pins that will be used after next reboot
@@ -40,19 +60,23 @@ namespace Pins {
     // while WiFi is active) and non-existent pins.
     bool isAllowed(const uint8_t function, const uint8_t pin) {
         switch (pin) {
+            // Only the elevation speed output is optional
+            case PIN_NONE:
+                return function == EL_SPEED;
+
             // Only DAC pins can be used for speed
             case 25: case 26:
                 return true;
 
             // Stable during boot
             case 16: case 17: case 18: case 19: case 21: case 22: case 23: case 27: case 32: case 33:
-                return function != SPEED;
+                return !isSpeed(function);
 
             // Pulled low or toggling during boot -> active-low rotation outputs could start the rotor
             case 4: case 13: case 14:
             // Strapping pins with internal pull-up, output PWM during boot
             case 5: case 15:
-                return function != SPEED && function != CCW && function != CW;
+                return !isSpeed(function) && !isRotation(function);
 
             // Strapping pin, must not be pulled high for serial flashing -> no I2C pull-ups, no button
             case 2:
@@ -69,12 +93,40 @@ namespace Pins {
         }
     }
 
+    // => Give elevation pins that clash with another function or are not
+    // allowed the first free candidate pins. Used for legacy pins and when the
+    // UI (elevation rotor disabled, its pins hidden) changes the other pins.
+    // Returns false if no free pin was left.
+    bool assignFreeElPins(uint8_t* pins) {
+        for (uint8_t i = EL_DOWN; i < N_PINS; ++i) {
+            bool ok = isAllowed(i, pins[i]);
+            for (uint8_t j = 0; ok && j < N_PINS; ++j) {
+                if (j != i && pins[j] == pins[i] && pins[i] != PIN_NONE) { ok = false; }
+            }
+            if (ok) { continue; }
+            // The speed output is optional
+            if (i == EL_SPEED) {
+                pins[i] = PIN_NONE;
+                continue;
+            }
+            pins[i] = 0xff;
+            for (uint8_t candidate : el_candidates) {
+                if (memchr(pins, candidate, N_PINS) == nullptr) {
+                    pins[i] = candidate;
+                    break;
+                }
+            }
+            if (pins[i] == 0xff) { return false; }
+        }
+        return true;
+    }
+
     // => Test wether all pins are allowed and no pin is used twice
     bool isValid(const uint8_t* pins) {
         for (uint8_t i = 0; i < N_PINS; ++i) {
             if (!isAllowed(i, pins[i])) { return false; }
             for (uint8_t j = 0; j < i; ++j) {
-                if (pins[i] == pins[j]) { return false; }
+                if (pins[i] == pins[j] && pins[i] != PIN_NONE) { return false; }
             }
         }
         return true;
@@ -87,9 +139,22 @@ namespace Pins {
         Preferences prefs;
         uint8_t loaded[N_PINS];
         prefs.begin("pinPrefs", true);
-        if (prefs.getBytesLength("pins") == N_PINS
+        const size_t stored_len = prefs.getBytesLength("pins");
+        if (stored_len == N_PINS
             && prefs.getBytes("pins", loaded, N_PINS) == N_PINS) {
             if (isValid(loaded)) {
+                memcpy(stored, loaded, N_PINS);
+            } else {
+                Serial.println("[Pins] Stored pins are not valid, using defaults.");
+            }
+        } else if (stored_len == N_PINS_LEGACY
+            && prefs.getBytes("pins", loaded, N_PINS_LEGACY) == N_PINS_LEGACY) {
+            // Stored by a version without elevation rotor: keep the pins,
+            // give the elevation rotor the first pins not used otherwise.
+            loaded[EL_DOWN] = loaded[EL_UP] = 0xff;
+            loaded[EL_SPEED] = PIN_NONE;
+            const bool assigned = assignFreeElPins(loaded);
+            if (assigned && isValid(loaded)) {
                 memcpy(stored, loaded, N_PINS);
             } else {
                 Serial.println("[Pins] Stored pins are not valid, using defaults.");
@@ -103,6 +168,9 @@ namespace Pins {
         rot_pins[0] = active[CCW];
         rot_pins[1] = active[CW];
         speed_pin = active[SPEED];
+        el_pins[0] = active[EL_DOWN];
+        el_pins[1] = active[EL_UP];
+        el_speed_pin = active[EL_SPEED];
         sda_pin = active[SDA_];
         scl_pin = active[SCL_];
 
@@ -123,13 +191,21 @@ namespace Pins {
         if (msg["reset"] == true) {
             memcpy(pins, defaults, N_PINS);
         } else {
-            // All pins are required
+            // All pins are required, elevation pins may be left out (kept as stored)
             for (uint8_t i = 0; i < N_PINS; ++i) {
+                if (i >= EL_DOWN && msg[keys[i]].isNull()) {
+                    pins[i] = stored[i];
+                    continue;
+                }
                 if (!msg[keys[i]].is<uint8_t>()) {
                     Serial.println("[Pins] Rejected, message is incomplete.");
                     return;
                 }
                 pins[i] = msg[keys[i]].as<uint8_t>();
+            }
+            // Elevation pins not sent (hidden in the UI) make way for the other pins
+            if (msg["elDown"].isNull() || msg["elUp"].isNull() || msg["elSpeed"].isNull()) {
+                assignFreeElPins(pins);
             }
             if (!isValid(pins)) {
                 Serial.println("[Pins] Rejected, pins are not valid.");

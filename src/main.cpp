@@ -29,7 +29,7 @@
 //#define COUNT_LOOP_CYCLE_TIME
 
 // Software version
-const String version = "0.18.0";
+const String version = "0.19.0";
 
 // ESP ID
 String esp_id = "";
@@ -161,6 +161,11 @@ void setup() {
     fatalError("Failed to properly initialise rotor controller instance.", false);
   }
 
+  // Initialise optional elevation rotor, does nothing with its pins if disabled
+  if (!elev_ctrl.init()) {
+    Serial.println("[Elevation] Failed to properly initialise elevation rotor.");
+  }
+
   // Initialise filesystem
   if (!mountFS()) {
     fatalError("Failed to mount filesystem! ESP may require reflashing.");
@@ -222,6 +227,7 @@ struct {                          // Intervals
   Timer cleanSockets{1000};       // 1 s
   Timer rotorUpdate{40};          // 40 ms, 25 Hz
   Timer rotorMessage{1000};       // 1 s
+  Timer elRotorMessage{1000};     // 1 s
   Timer speedRamp{40};            // 40 ms, 25 Hz
   Timer updateScreen{40};         // 40 ms, 25 Hz
   Timer loopTimer{1000};          // 1 s
@@ -233,9 +239,12 @@ struct {                          // Intervals
 bool is_reconnecting = false;   // Is WiFi trying to reconnect
 float adc_volts_prev = -1;      // Previous loop ADC-Volts
 bool is_rotating_prev = false;  // Was rotor rotating in previous loop cycle
+float el_adc_volts_prev = -1;   // Same for the elevation rotor
+bool el_is_rotating_prev = false;
 uint8_t clients_connected_prev; // N of clients connected in previous loop cycle
 bool is_updating_prev = false;  // Was firmware updating in previous loop cycle
 bool just_booted = true;
+int el_update_count = -1;         // rotorUpdate.n_passed of the last elevation update
 
 #ifdef COUNT_LOOP_CYCLE_TIME
 unsigned long loopCounter = 0;
@@ -260,14 +269,15 @@ void loop() {
   if (multi_btn_pressed && !multi_btn_hold && !firmware.is_updating) {
     Serial.println("[BTN] pressed.");
 
-    // Toggle screen if rotor is not rotating
-    if (has_screen && use_screen && !rotor_ctrl.is_rotating) {
+    // Toggle screen if no rotor is rotating
+    if (has_screen && use_screen && !rotor_ctrl.is_rotating && !elev_ctrl.is_rotating) {
       screen.toggleScreens();
     }
 
-    // Stop rotor
-    if (rotor_ctrl.is_rotating) {
+    // Stop rotors
+    if (rotor_ctrl.is_rotating || elev_ctrl.is_rotating) {
       rotor_ctrl.stop();
+      elev_ctrl.stop();
       wifi_led.blink(1, 250ul);
     }
 
@@ -289,6 +299,7 @@ void loop() {
       // Reset WiFi after timer 2 s
       if (timers.multiBtnHold.n_passed == 4) {
         rotor_ctrl.stop();
+        elev_ctrl.stop();
         wifi_led.blinkBlocking(4, 250ul);
         Serial.println("[BTN] held for 2s. Resetting WiFi credentials and restart.");
         WiFiFunctions::resetCredentials();
@@ -325,6 +336,23 @@ void loop() {
     }
   }
 
+  // Same for the elevation rotor, if enabled. Uses the rotorUpdate timer checked above.
+  if (in_station_mode && elev_ctrl.isEnabled() && timers.rotorUpdate.n_passed != el_update_count && !firmware.is_updating) {
+    el_update_count = timers.rotorUpdate.n_passed;
+    elev_ctrl.update(!(el_update_count % 8));
+
+    if (RotorSocket::clients_connected && el_update_count % 2 == 0) {
+      if ((abs(elev_ctrl.rotor.last_adc_volts - el_adc_volts_prev) > 0.003) ||
+          (elev_ctrl.is_rotating != el_is_rotating_prev) ||
+          (timers.elRotorMessage.passed())) {
+        elev_ctrl.messenger.sendLastRotation(true);
+        el_adc_volts_prev = elev_ctrl.rotor.last_adc_volts;
+        el_is_rotating_prev = elev_ctrl.is_rotating;
+        timers.elRotorMessage.start();
+      }
+    }
+  }
+
   // MQTT: publish state, apply config changes
   if (in_station_mode && !firmware.is_updating) {
     Mqtt::loop();
@@ -337,20 +365,30 @@ void loop() {
 
   // Start a rotation that waited for the reverse delay
   rotor_ctrl.rotor.loop();
+  elev_ctrl.rotor.loop();
 
   // Watch active auto rotation
   if (in_station_mode && rotor_ctrl.is_auto_rotating) {
     rotor_ctrl.watchAutoRotation();
   }
+  if (in_station_mode && elev_ctrl.is_auto_rotating) {
+    elev_ctrl.watchAutoRotation();
+  }
 
   // Watch active speed ramp
-  if (in_station_mode && rotor_ctrl.smooth_speed_active && timers.speedRamp.passed()) {
-    rotor_ctrl.watchSmoothSpeedRamp();
+  if (in_station_mode && (rotor_ctrl.smooth_speed_active || elev_ctrl.smooth_speed_active) && timers.speedRamp.passed()) {
+    if (rotor_ctrl.smooth_speed_active) {
+      rotor_ctrl.watchSmoothSpeedRamp();
+    }
+    if (elev_ctrl.smooth_speed_active) {
+      elev_ctrl.watchSmoothSpeedRamp();
+    }
   }
 
   // Stop rotor if all clients disconnected
   if (in_station_mode && !RotorSocket::clients_connected && clients_connected_prev) {
     rotor_ctrl.stop();
+    elev_ctrl.stop();
     Serial.println("[Websocket] ALL clients disconnected.");
     if (has_screen) {
       screen.setAlert("All clients disc.");
@@ -368,9 +406,12 @@ void loop() {
   // Check for loss of WiFi connection -> stop rotor, try to reconnect
   if (in_station_mode && timers.checkWiFi.passed()) {
     if (!WiFi.isConnected()) {
-      // Stop rotor
+      // Stop rotors
       if (rotor_ctrl.is_rotating) {
         rotor_ctrl.stop();
+      }
+      if (elev_ctrl.is_rotating) {
+        elev_ctrl.stop();
       }
 
       // Start reconnect timeout

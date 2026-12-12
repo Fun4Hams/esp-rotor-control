@@ -59,19 +59,21 @@ import { useSettingsStore } from '@/stores/settings';
 
 const { t } = useI18n();
 const settingsStore = useSettingsStore();
-const names = Object.keys(settingsStore.allowedPins);
+// Elevation pins only while the elevation rotor is enabled
+const names = computed(() => settingsStore.activePinNames);
+const allNames = Object.keys(settingsStore.allowedPins);
 
 // Edited pins, follow the pins stored on the controller
 const newPins = reactive({});
 
 function sync() {
-  for (const name of names) {
+  for (const name of allNames) {
     newPins[name] = settingsStore.pins[name];
   }
 }
 
 sync();
-watch(() => names.map((name) => settingsStore.pins[name]), (now, before) => {
+watch(() => allNames.map((name) => settingsStore.pins[name]), (now, before) => {
   if (now.some((pin, i) => pin !== before[i])) {
     sync();
   }
@@ -79,6 +81,9 @@ watch(() => names.map((name) => settingsStore.pins[name]), (now, before) => {
 
 // Option text, with a note for pins with restrictions
 function pinLabel(pin) {
+  if (pin === settingsStore.pinNone) {
+    return t('settings.pins.none');
+  }
   const note = settingsStore.pinNotes[pin];
   return note ? `GPIO ${pin} (${t('settings.pins.notes.' + note)})` : `GPIO ${pin}`;
 }
@@ -88,9 +93,9 @@ function isValid(name) {
   return newPins[name] === null || settingsStore.isValidPin(newPins, name);
 }
 
-const allValid = computed(() => names.every(isValid));
+const allValid = computed(() => names.value.every(isValid));
 const hasChanged = computed(() =>
-  names.some((name) => newPins[name] !== settingsStore.pins[name])
+  names.value.some((name) => newPins[name] !== settingsStore.pins[name])
 );
 
 function save() {

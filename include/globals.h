@@ -17,11 +17,21 @@ const uint8_t default_scl_pin = 22;             // I2C clock (ADS1115, SSD1306)
 const uint8_t default_rot_pins[2] = {33, 25};   // { Mini-DIN pin 2, Mini-DIN pin 1 }
 const uint8_t default_speed_pin = 26;           // Mini-DIN pin 3, must be a DAC pin (25, 26)
 
+// Default elevation rotation pins { DOWN, UP }, only used if the elevation rotor is enabled.
+const uint8_t default_el_pins[2] = {16, 17};
+// Elevation speed voltage, must be a DAC pin. Both DAC pins are in use by default,
+// so it is off (PIN_NONE) and elevation speed is controlled via PWM only.
+// GPIO 25 can be used after moving the azimuth CW output to another pin.
+const uint8_t PIN_NONE = 0xff;
+const uint8_t default_el_speed_pin = PIN_NONE;
+
 // I/O pins in use, set once by Pins::init() at boot
 extern uint8_t wifi_led_pin;
 extern uint8_t multi_button_pin;
 extern uint8_t rot_pins[2];             // { CCW (left), CW (right) }
 extern uint8_t speed_pin;
+extern uint8_t el_pins[2];              // { DOWN, UP }
+extern uint8_t el_speed_pin;            // PIN_NONE: no speed voltage
 extern uint8_t sda_pin;
 extern uint8_t scl_pin;
 
@@ -39,6 +49,16 @@ const int16_t rot_min_angle_max = 0;        // Highest allowed min. rotation ang
 const int16_t rot_max_angle = 450;          // Default max. rotation angle (end of the range)
 const int16_t rot_max_angle_min = 360;      // Lowest allowed max. rotation angle
 const int16_t rot_max_angle_max = 540;      // Highest allowed max. rotation angle
+// Elevation rotor (optional second axis), disabled by default
+const uint8_t el_adc_channel = 1;           // Default ADS1115 input for the elevation voltage (A0 is azimuth)
+const uint8_t el_adc_channel_min = 1;
+const uint8_t el_adc_channel_max = 3;
+const int16_t el_min_angle = 0;             // Default min. elevation (start of the range)
+const int16_t el_min_angle_min = -90;       // Lowest allowed min. elevation
+const int16_t el_min_angle_max = 0;         // Highest allowed min. elevation
+const int16_t el_max_angle = 90;            // Default max. elevation (end of the range)
+const int16_t el_max_angle_min = 45;        // Lowest allowed max. elevation
+const int16_t el_max_angle_max = 180;       // Highest allowed max. elevation (flip-over rotors)
 const uint8_t rot_pwm_min_duty = 20;    // Duty cycle (%) at lowest speed, must be enough to keep the rotor moving
 
 // AP mode server config

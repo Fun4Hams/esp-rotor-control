@@ -131,6 +131,14 @@ const settingsStore = useSettingsStore();
 const umbrellaStore = useUmbrellaStore();
 const rotorStore = useRotorStore();
 
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+const rotor = computed(() => rotorStore.rotorOf(props.axis));
+const minAngle = computed(() => settingsStore.axisSetting(props.axis, 'minAngle'));
+const maxAngle = computed(() => settingsStore.axisSetting(props.axis, 'maxAngle'));
+
 // Element Refs
 // ------------
 const pos1Form = ref(null);
@@ -165,8 +173,12 @@ function valueInRange(value, range) {
 // Calibration parameters
 // ----------------------
 const newPos1Angle = ref(null);
-// 20° to 40° into the rotation range
-const pos1Range = computed(() => [settingsStore.settings.minAngle + 20, settingsStore.settings.minAngle + 40]);
+// Azimuth: 20° to 40° into the rotation range, elevation: first 20°
+const pos1Range = computed(() =>
+  props.axis === 'el'
+    ? [minAngle.value, minAngle.value + 20]
+    : [minAngle.value + 20, minAngle.value + 40]
+);
 
 // Test wether entered value on pos 1 input is not allowed
 const isNewPos1AngleWrong = computed(() => {
@@ -186,8 +198,12 @@ const isNewPos1AngleWrong = computed(() => {
 // ----------
 
 const newPos2Angle = ref(null);
-// Last 30° of the rotation range
-const pos2Range = computed(() => [settingsStore.settings.maxAngle - 30, settingsStore.settings.maxAngle]);
+// Azimuth: last 30° of the rotation range, elevation: last 20°
+const pos2Range = computed(() =>
+  props.axis === 'el'
+    ? [maxAngle.value - 20, maxAngle.value]
+    : [maxAngle.value - 30, maxAngle.value]
+);
 
 // Test wether entered value on pos 2 input is not allowed
 const isNewPos2AngleWrong = computed(() => {
@@ -213,7 +229,7 @@ const pos1Adc = ref(0);
 function confirmPos1(event) {
   if (newPos1Angle.value !== null && !isNewPos1AngleWrong.value) {
     pos1Angle.value = Number(newPos1Angle.value.toFixed(1));
-    pos1Adc.value = Number(rotorStore.rotor.adc_v.toFixed(4));
+    pos1Adc.value = Number(rotor.value.adc_v.toFixed(4));
     pos2Input.value.focus();
     newPos1Angle.value = null;
   } else if (event.target.tagName === 'BUTTON') {
@@ -235,7 +251,7 @@ const pos2Adc = ref(0);
 function confirmPos2(event) {
   if (newPos2Angle.value !== null && !isNewPos2AngleWrong.value) {
     pos2Angle.value = Number(newPos2Angle.value.toFixed(1));
-    pos2Adc.value = Number(rotorStore.rotor.adc_v.toFixed(4));
+    pos2Adc.value = Number(rotor.value.adc_v.toFixed(4));
     calConfirmBtn.value.focus();
     newPos2Angle.value = null;
   } else if (event.target.tagName === 'BUTTON') {
@@ -275,10 +291,11 @@ const isAutoConfirmEnabled = computed(() => {
 
 // Confirm Calibration
 // -------------------
-// Minimum voltage difference between both positions. They are several hundred
-// degrees apart, so a smaller difference means the rotor was not turned.
+// Minimum voltage difference between both positions. They are far apart
+// (azimuth several hundred degrees, elevation at least 5°), so a smaller
+// difference means the rotor was not turned.
 // The voltage may rise or fall with the angle (potentiometer wired inversely).
-const MIN_VOLT_DIFF = 0.05;
+const MIN_VOLT_DIFF = props.axis === 'el' ? 0.01 : 0.05;
 
 function testNewParams() {
   if (Math.abs(pos2Adc.value - pos1Adc.value) < MIN_VOLT_DIFF) {
@@ -291,7 +308,7 @@ function testNewParams() {
 
 function confirmCalibration() {
   if (testNewParams()) {
-    umbrellaStore.sendCalibration(pos1Angle.value, pos1Adc.value, pos2Angle.value, pos2Adc.value);
+    umbrellaStore.sendCalibration(pos1Angle.value, pos1Adc.value, pos2Angle.value, pos2Adc.value, props.axis);
   } else {
     shakePos1Form();
     shakePos2Form();

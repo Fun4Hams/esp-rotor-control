@@ -9,6 +9,14 @@
         <UsePWM v-if="authStore.isAdmin"></UsePWM>
         <UseScreen v-if="authStore.isAdmin && settingsStore.settings.hasScreen"></UseScreen>
         <ResetLock></ResetLock>
+
+        <!-- Optional elevation rotor, its settings only while it is enabled -->
+        <ElevationSettings v-if="authStore.isAdmin"></ElevationSettings>
+        <template v-if="authStore.isAdmin && settingsStore.hasElevation">
+            <RotationRange axis="el"></RotationRange>
+            <ReverseDelay axis="el"></ReverseDelay>
+            <UsePWM axis="el"></UsePWM>
+        </template>
     </div>
 </template>
 
@@ -21,6 +29,7 @@ import UsePWM from '@/components/settings/UsePWM.vue';
 import ReverseDelay from '@/components/settings/ReverseDelay.vue';
 import UseScreen from '@/components/settings/UseScreen.vue';
 import ResetLock from '@/components/settings/ResetLock.vue';
+import ElevationSettings from '@/components/settings/ElevationSettings.vue';
 
 import { useSettingsStore } from '@/stores/settings';
 import { useAuthStore } from '@/stores/auth';

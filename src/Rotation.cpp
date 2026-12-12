@@ -9,7 +9,6 @@
 #include <Timer.h>
 
 #define ADC_ADDRESS 0x48
-#define ADC_CHANNEL 0
 
 // Calibration storage version, 2 = calibration voltages are ADC input voltages
 #define CAL_PREFS_VERSION 2
@@ -18,18 +17,12 @@
 // Default voltage divider: Rotor -- 100k -- ADC -- 35k -- GND
 #define DEFAULT_DIVIDER_R1 100000.0f
 #define DEFAULT_DIVIDER_R2 35000.0f
-// Default calibration (ADC input voltages)
-#define DEFAULT_CAL_U1 0.2113f
-#define DEFAULT_CAL_U2 2.73f
-#define DEFAULT_CAL_A1 30.0f
-#define DEFAULT_CAL_A2 445.0f
 // Minimum difference between the two calibration points
 #define CAL_MIN_VOLT_DIFF 0.001f
 #define CAL_MIN_ANGLE_DIFF 0.1f
 
 // PWM (LEDC) config for rotation pins
 #define PWM_MODE LEDC_LOW_SPEED_MODE
-#define PWM_TIMER LEDC_TIMER_0
 #define PWM_RESOLUTION LEDC_TIMER_10_BIT
 #define PWM_MAX_DUTY (1UL << 10)    // Full duty -> output is constant
 
@@ -40,25 +33,94 @@ namespace Rotor {
     // Define Rotation class members
     // *****************************
 
-    // PWM (LEDC) channels for rotation pins { CCW, CW }
-    const ledc_channel_t pwm_channels[2] = {LEDC_CHANNEL_0, LEDC_CHANNEL_1};
-    const uint8_t pwm_signals[2] = {LEDC_LS_SIG_OUT0_IDX, LEDC_LS_SIG_OUT1_IDX};
+    // Axis configurations
+    // ===================
+
+    // Azimuth: { CCW, CW }, PREFS names of the versions before the elevation rotor
+    const AxisConfig azimuth_axis = {
+        "[Rotor]", {"CCW", "CW"},
+        "rotPrefs", "calPrefs", "ctrlPrefs",
+        "ROTOR", "CALIBRATION",
+        rot_pins,
+        LEDC_TIMER_0, {LEDC_CHANNEL_0, LEDC_CHANNEL_1},
+        {LEDC_LS_SIG_OUT0_IDX, LEDC_LS_SIG_OUT1_IDX},
+        &speed_pin, true, false,
+        0,
+        rot_min_angle, rot_min_angle_min, rot_min_angle_max,
+        rot_max_angle, rot_max_angle_min, rot_max_angle_max,
+        0.2113f, 2.73f, 30.0f, 445.0f,
+        2
+    };
+
+    // Elevation: { DOWN, UP }, optional, speed via PWM or an optional DAC pin
+    const AxisConfig elevation_axis = {
+        "[Elevation]", {"DOWN", "UP"},
+        "elRotPrefs", "elCalPrefs", "elCtrlPrefs",
+        "EL_ROTOR", "EL_CALIBRATION",
+        el_pins,
+        LEDC_TIMER_1, {LEDC_CHANNEL_2, LEDC_CHANNEL_3},
+        {LEDC_LS_SIG_OUT2_IDX, LEDC_LS_SIG_OUT3_IDX},
+        &el_speed_pin, false, true,
+        el_adc_channel,
+        el_min_angle, el_min_angle_min, el_min_angle_max,
+        el_max_angle, el_max_angle_min, el_max_angle_max,
+        0.0f, 1.5f, 0.0f, 90.0f,
+        1
+    };
+
+    // Shared ADS1115
+    // ==============
+    // Both axes read their own input of the same chip. A single-shot reading
+    // (select input, wait for conversion, read result) must not be interrupted
+    // by the other axis, also not from the webserver task.
+    namespace {
+        Adafruit_ADS1115 ads;
+        std::mutex ads_mutex;
+        bool ads_initialised = false;
+        bool ads_ok = false;
+
+        // => Initialise the ADS1115 once, returns wether it was found
+        bool initADS() {
+            std::lock_guard<std::mutex> lock(ads_mutex);
+            if (!ads_initialised) {
+                ads_initialised = true;
+                // 16bit = 32768 values
+                // GAIN_ONE: +/- 4.096V
+                // -> 0.125 mV per ADC value
+                ads.setGain(GAIN_ONE);
+                ads_ok = ads.begin(ADC_ADDRESS);
+                if (!ads_ok) {
+                    Serial.println("[ADC] Failed to initialise ADS1115!");
+                }
+            }
+            return ads_ok;
+        }
+    }
+
+    // *****************************
+    // Define Rotation class members
+    // *****************************
 
     // => Initialisation
     bool Rotation::init() {
-        // Load PWM settings from PREFS
-        rot_prefs.begin("rotPrefs", true);
+        // Load settings from PREFS
+        rot_prefs.begin(cfg.rot_prefs, true);
+        enabled = !cfg.optional || rot_prefs.getBool("enabled", false);
+        adc_channel = rot_prefs.getUChar("adcCh", cfg.adc_channel);
         use_pwm = rot_prefs.getBool("usePWM", false);
         pwm_freq = rot_prefs.getUInt("pwmFreq", rot_pwm_freq);
         reverse_delay = rot_prefs.getUInt("revDelay", rot_reverse_delay);
-        min_angle = rot_prefs.getShort("minAngle", rot_min_angle);
-        max_angle = rot_prefs.getShort("maxAngle", rot_max_angle);
+        min_angle = rot_prefs.getShort("minAngle", cfg.min_angle);
+        max_angle = rot_prefs.getShort("maxAngle", cfg.max_angle);
         rot_prefs.end();
-        if (min_angle < rot_min_angle_min || min_angle > rot_min_angle_max) {
-            min_angle = rot_min_angle;
+        if (!cfg.optional || adc_channel < el_adc_channel_min || adc_channel > el_adc_channel_max) {
+            adc_channel = cfg.adc_channel;
         }
-        if (max_angle < rot_max_angle_min || max_angle > rot_max_angle_max) {
-            max_angle = rot_max_angle;
+        if (min_angle < cfg.min_angle_min || min_angle > cfg.min_angle_max) {
+            min_angle = cfg.min_angle;
+        }
+        if (max_angle < cfg.max_angle_min || max_angle > cfg.max_angle_max) {
+            max_angle = cfg.max_angle;
         }
         if (reverse_delay > rot_reverse_delay_max) {
             reverse_delay = rot_reverse_delay;
@@ -67,29 +129,71 @@ namespace Rotor {
             pwm_freq = rot_pwm_freq;
         }
 
-        // Init rotation pins
-        bool pins_ok = initPins();
-        if (!pins_ok) {
-            Serial.println("[Rotor] Failed to initialise rotation pins!");
-        }
-
-        // Init speed pin
-        dacWrite(speed_pin, 0);
-
-        // Init ADS1115
-        // 16bit = 32768 values
-        // GAIN_ONE: +/- 4.096V
-        // -> 0.125 mV per ADC value
-        adc.setGain(GAIN_ONE);
-        if (!adc.begin(ADC_ADDRESS)) {
-            Serial.println("[Rotor] Failed to initialise ADS1115!");
-            ads_failed = true;
-        }
-
         // Load calibration factors
         loadCalibration();
 
+        // A disabled axis leaves its pins and ADC input alone
+        if (!enabled) {
+            Serial.print(cfg.tag);
+            Serial.println(" Disabled.");
+            return true;
+        }
+
+        // Init rotation pins
+        bool pins_ok = initPins();
+        if (!pins_ok) {
+            Serial.print(cfg.tag);
+            Serial.println(" Failed to initialise rotation pins!");
+        }
+
+        // Init speed pin
+        if (hasDAC()) {
+            dacWrite(*cfg.speed_pin, 0);
+        }
+
+        // Init ADS1115
+        ads_failed = !initADS();
+
         return !ads_failed && pins_ok;
+    }
+
+    // => Enable / disable an optional axis and save setting
+    bool Rotation::setEnabled(const bool enable) {
+        if (!cfg.optional) { return enable; }
+        if (enable == enabled) { return true; }
+        if (enable) {
+            if (!pins_initialised && !initPins()) {
+                Serial.print(cfg.tag);
+                Serial.println(" Failed to initialise rotation pins!");
+                return false;
+            }
+            if (hasDAC()) {
+                dacWrite(*cfg.speed_pin, 0);
+            }
+            ads_failed = !initADS();
+            enabled = true;
+        } else {
+            // Pins stay outputs at HIGH level (stopped)
+            stopRotor();
+            enabled = false;
+        }
+        rot_prefs.begin(cfg.rot_prefs, false);
+        rot_prefs.putBool("enabled", enabled);
+        rot_prefs.end();
+        return true;
+    }
+
+    // => Set ADS1115 input (optional axes only) and save setting
+    bool Rotation::setADCChannel(const uint8_t channel) {
+        if (!cfg.optional || channel < el_adc_channel_min || channel > el_adc_channel_max) {
+            return false;
+        }
+        if (channel == adc_channel) { return true; }
+        adc_channel = channel;
+        rot_prefs.begin(cfg.rot_prefs, false);
+        rot_prefs.putUChar("adcCh", channel);
+        rot_prefs.end();
+        return true;
     }
 
     // => Configure PWM timer with given frequency
@@ -97,7 +201,7 @@ namespace Rotor {
         ledc_timer_config_t timer = {};
         timer.speed_mode = PWM_MODE;
         timer.duty_resolution = PWM_RESOLUTION;
-        timer.timer_num = PWM_TIMER;
+        timer.timer_num = cfg.pwm_timer;
         timer.freq_hz = freq;
         // With 10 bits, the APB clock (80 MHz) can't go below 77 Hz
         // and REF_TICK (1 MHz) can't go above 976 Hz.
@@ -111,30 +215,34 @@ namespace Rotor {
     bool Rotation::initPins() {
         // Make sure pins are HIGH (stopped) until PWM takes over
         for (uint8_t dir = 0; dir < 2; ++dir) {
-            pinMode(rot_pins[dir], OUTPUT);
-            digitalWrite(rot_pins[dir], HIGH);
+            pinMode(cfg.pins[dir], OUTPUT);
+            digitalWrite(cfg.pins[dir], HIGH);
         }
 
         if (!configPWMTimer(pwm_freq)) { return false; }
 
         for (uint8_t dir = 0; dir < 2; ++dir) {
             ledc_channel_config_t channel = {};
-            channel.gpio_num = rot_pins[dir];
+            channel.gpio_num = cfg.pins[dir];
             channel.speed_mode = PWM_MODE;
-            channel.channel = pwm_channels[dir];
+            channel.channel = cfg.pwm_channels[dir];
             channel.intr_type = LEDC_INTR_DISABLE;
-            channel.timer_sel = PWM_TIMER;
+            channel.timer_sel = cfg.pwm_timer;
             channel.duty = 0;
             channel.hpoint = 0;
             channel.flags.output_invert = 1;
             if (ledc_channel_config(&channel) != ESP_OK) { return false; }
         }
+        pins_initialised = true;
         stopRotor();
         return true;
     }
 
     // => Write current state to rotation pins, pins_mutex must be locked
     void Rotation::applyPins() {
+        // Pins of a disabled axis are never touched
+        if (!pins_initialised) { return; }
+
         // Map 0% - 100% speed to min. duty - 100% duty
         uint32_t percent = rot_pwm_min_duty + (100 - rot_pwm_min_duty) * pwm_speed / 100;
         uint32_t active_duty = PWM_MAX_DUTY * percent / 100;
@@ -143,17 +251,17 @@ namespace Rotor {
             bool is_active = dir == active_dir;
             bool is_pwm = is_active && use_pwm;
 
-            ledc_set_duty(PWM_MODE, pwm_channels[dir], is_pwm ? active_duty : 0);
-            ledc_update_duty(PWM_MODE, pwm_channels[dir]);
+            ledc_set_duty(PWM_MODE, cfg.pwm_channels[dir], is_pwm ? active_duty : 0);
+            ledc_update_duty(PWM_MODE, cfg.pwm_channels[dir]);
 
             // A new duty is only applied at the end of a PWM period, which is too slow for
             // stopping at low frequencies. So only connect the PWM signal to a pin while it's
             // needed. Otherwise the pin is a regular output and reacts immediately.
             if (is_pwm) {
-                pinMatrixOutAttach(rot_pins[dir], pwm_signals[dir], true, false);
+                pinMatrixOutAttach(cfg.pins[dir], cfg.pwm_signals[dir], true, false);
             } else {
-                digitalWrite(rot_pins[dir], is_active ? LOW : HIGH);
-                pinMatrixOutDetach(rot_pins[dir], false, false);
+                digitalWrite(cfg.pins[dir], is_active ? LOW : HIGH);
+                pinMatrixOutDetach(cfg.pins[dir], false, false);
             }
         }
     }
@@ -163,7 +271,7 @@ namespace Rotor {
 
     // => Save calibration factors to PREFS
     void Rotation::saveCalibration() {
-        cal_prefs.begin("calPrefs", false);
+        cal_prefs.begin(cfg.cal_prefs, false);
         cal_prefs.clear();
         cal_prefs.putFloat("u1", calibration.u1);
         cal_prefs.putFloat("u2", calibration.u2);
@@ -178,12 +286,12 @@ namespace Rotor {
 
     // => Load calibration factors from PREFS and apply, create storage if it doesn't already exist.
     void Rotation::loadCalibration() {
-        bool prefs_exists = cal_prefs.begin("calPrefs", true);
+        bool prefs_exists = cal_prefs.begin(cfg.cal_prefs, true);
         // Calibration voltages are ADC input voltages
-        calibration.u1 = cal_prefs.getFloat("u1", DEFAULT_CAL_U1);
-        calibration.u2 = cal_prefs.getFloat("u2", DEFAULT_CAL_U2);
-        calibration.a1 = cal_prefs.getFloat("a1", DEFAULT_CAL_A1);
-        calibration.a2 = cal_prefs.getFloat("a2", DEFAULT_CAL_A2);
+        calibration.u1 = cal_prefs.getFloat("u1", cfg.cal_u1);
+        calibration.u2 = cal_prefs.getFloat("u2", cfg.cal_u2);
+        calibration.a1 = cal_prefs.getFloat("a1", cfg.cal_a1);
+        calibration.a2 = cal_prefs.getFloat("a2", cfg.cal_a2);
         calibration.offset = cal_prefs.getFloat("offset", 0.0f);
         divider.r1 = cal_prefs.getFloat("r1", DEFAULT_DIVIDER_R1);
         divider.r2 = cal_prefs.getFloat("r2", DEFAULT_DIVIDER_R2);
@@ -193,22 +301,24 @@ namespace Rotor {
         // Version 1 stored calibration voltages multiplied by a fixed
         // factor of 1.5. Convert them once to ADC input voltages.
         bool migrated = false;
-        if (prefs_exists && cal_version < 2) {
+        if (prefs_exists && cal_version < 2 && !cfg.optional) {
             calibration.u1 /= LEGACY_VOLT_FACTOR;
             calibration.u2 /= LEGACY_VOLT_FACTOR;
             migrated = true;
-            Serial.println("[Rotor] Migrated calibration to ADC input voltages.");
+            Serial.print(cfg.tag);
+            Serial.println(" Migrated calibration to ADC input voltages.");
         }
 
         // A stored calibration with identical points would divide by zero
         bool repaired = false;
         if (!isValidCalibration(calibration.u1, calibration.u2, calibration.a1, calibration.a2)) {
-            calibration.u1 = DEFAULT_CAL_U1;
-            calibration.u2 = DEFAULT_CAL_U2;
-            calibration.a1 = DEFAULT_CAL_A1;
-            calibration.a2 = DEFAULT_CAL_A2;
+            calibration.u1 = cfg.cal_u1;
+            calibration.u2 = cfg.cal_u2;
+            calibration.a1 = cfg.cal_a1;
+            calibration.a2 = cfg.cal_a2;
             repaired = true;
-            Serial.println("[Rotor] Error: Stored calibration invalid, using default calibration.");
+            Serial.print(cfg.tag);
+            Serial.println(" Error: Stored calibration invalid, using default calibration.");
         }
 
         applyCalibration();
@@ -311,7 +421,8 @@ namespace Rotor {
         if (mustWaitForReverse(dir)) {
             pending_dir = dir;
             if (verbose) {
-                Serial.print("[Rotor] Reverse delay, waiting ");
+                Serial.print(cfg.tag);
+                Serial.print(" Reverse delay, waiting ");
                 Serial.print(reverse_delay - (millis() - stop_ms));
                 Serial.println(" ms before changing direction.");
             }
@@ -350,7 +461,7 @@ namespace Rotor {
         if (delay_ms > rot_reverse_delay_max) { return false; }
         if (delay_ms == reverse_delay) { return true; }
         reverse_delay = delay_ms;
-        rot_prefs.begin("rotPrefs", false);
+        rot_prefs.begin(cfg.rot_prefs, false);
         rot_prefs.putUInt("revDelay", delay_ms);
         rot_prefs.end();
         return true;
@@ -358,12 +469,13 @@ namespace Rotor {
 
     // => Set rotation range in degrees and save setting
     bool Rotation::setRotationRange(const int16_t min, const int16_t max) {
-        if (min < rot_min_angle_min || min > rot_min_angle_max) { return false; }
-        if (max < rot_max_angle_min || max > rot_max_angle_max) { return false; }
+        if (min < cfg.min_angle_min || min > cfg.min_angle_max) { return false; }
+        if (max < cfg.max_angle_min || max > cfg.max_angle_max) { return false; }
+        if (min >= max) { return false; }
         if (min == min_angle && max == max_angle) { return true; }
         min_angle = min;
         max_angle = max;
-        rot_prefs.begin("rotPrefs", false);
+        rot_prefs.begin(cfg.rot_prefs, false);
         rot_prefs.putShort("minAngle", min);
         rot_prefs.putShort("maxAngle", max);
         rot_prefs.end();
@@ -378,7 +490,7 @@ namespace Rotor {
             use_pwm = enable;
             applyPins();
         }
-        rot_prefs.begin("rotPrefs", false);
+        rot_prefs.begin(cfg.rot_prefs, false);
         rot_prefs.putBool("usePWM", enable);
         rot_prefs.end();
     }
@@ -396,7 +508,7 @@ namespace Rotor {
             }
             pwm_freq = freq;
         }
-        rot_prefs.begin("rotPrefs", false);
+        rot_prefs.begin(cfg.rot_prefs, false);
         rot_prefs.putUInt("pwmFreq", freq);
         rot_prefs.end();
         return true;
@@ -411,10 +523,11 @@ namespace Rotor {
 
     // => Set DAC voltage on speed pin
     void Rotation::setSpeedDAC(const uint8_t speed) const {
+        if (!enabled || !hasDAC()) { return; }
         if (speed == 0) {
-            dacDisable(speed_pin);
+            dacDisable(*cfg.speed_pin);
         } else {
-            dacWrite(speed_pin, (uint8_t) std::round(speed * 2.55f));
+            dacWrite(*cfg.speed_pin, (uint8_t) std::round(speed * 2.55f));
         }
     }
 
@@ -438,11 +551,14 @@ namespace Rotor {
 
     // => Read ADC and update last rotor position values
     void Rotation::update() {
-        if (!ads_failed) {
+        if (enabled && !ads_failed) {
             // Read ADC and compute volts
-            last_adc_value = adc.readADC_SingleEnded(ADC_CHANNEL);
+            {
+                std::lock_guard<std::mutex> lock(ads_mutex);
+                last_adc_value = ads.readADC_SingleEnded(adc_channel);
+                last_adc_volts = ads.computeVolts(last_adc_value);
+            }
             last_ms = millis();
-            last_adc_volts = adc.computeVolts(last_adc_value);
 
             // Calculate angle using calibration
             last_angle = calibration.d_grad * last_adc_volts

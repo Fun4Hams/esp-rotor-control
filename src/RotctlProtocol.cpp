@@ -151,6 +151,9 @@ namespace RotctlProtocol {
             { ROT_STATUS_MOVING_AZ, "MOVING_AZ" },
             { ROT_STATUS_MOVING_LEFT, "MOVING_LEFT" },
             { ROT_STATUS_MOVING_RIGHT, "MOVING_RIGHT" },
+            { ROT_STATUS_MOVING_EL, "MOVING_EL" },
+            { ROT_STATUS_MOVING_UP, "MOVING_UP" },
+            { ROT_STATUS_MOVING_DOWN, "MOVING_DOWN" },
         };
         std::string s;
         for (const auto &n : names) {
@@ -177,10 +180,11 @@ namespace RotctlProtocol {
 
             case CMD_GET_POS: {
                 const float az = backend.getAzimuth();
+                const float el = backend.getElevation();
                 if (ext) { out += info.out1; out += ": "; }
                 appendf(out, "%.2f%c", az, sep);
                 if (ext) { out += info.out2; out += ": "; }
-                appendf(out, "%.2f%c", 0.0, sep);
+                appendf(out, "%.2f%c", el, sep);
                 return RIG_OK;
             }
 
@@ -225,11 +229,12 @@ namespace RotctlProtocol {
                 appendf(out, "%d%c", backend.model(), sep);
                 appendf(out, "%s%f%c", ext ? "Minimum Azimuth: " : "min_az=", backend.minAz(), sep);
                 appendf(out, "%s%f%c", ext ? "Maximum Azimuth: " : "max_az=", backend.maxAz(), sep);
-                // Elevation is accepted and ignored, so clients may send any elevation
-                appendf(out, "%s%f%c", ext ? "Minimum Elevation: " : "min_el=", 0.0, sep);
-                appendf(out, "%s%f%c", ext ? "Maximum Elevation: " : "max_el=", 90.0, sep);
+                // Without elevation rotor, elevation is accepted and ignored,
+                // so clients may send any elevation
+                appendf(out, "%s%f%c", ext ? "Minimum Elevation: " : "min_el=", backend.minEl(), sep);
+                appendf(out, "%s%f%c", ext ? "Maximum Elevation: " : "max_el=", backend.maxEl(), sep);
                 appendf(out, "%s%d%c", ext ? "South Zero: " : "south_zero=", 0, sep);
-                appendf(out, "rot_type=Az%c", sep);
+                appendf(out, "rot_type=%s%c", backend.hasElevation() ? "AzEl" : "Az", sep);
                 appendf(out, "done%c", sep);
                 return RIG_OK;
         }

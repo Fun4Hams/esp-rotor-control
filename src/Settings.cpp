@@ -98,12 +98,29 @@ namespace Settings {
         return saveString("fwUrl", firmware_url);
     }
 
+    // => Add rotor settings of both axes to a message
+    void addRotorSettings(JsonDocument &doc) {
+        doc["usePWM"] = rotor_ctrl.rotor.getUsePWM();
+        doc["pwmFreq"] = rotor_ctrl.rotor.getPWMFreq();
+        doc["reverseDelay"] = rotor_ctrl.rotor.getReverseDelay();
+        doc["minAngle"] = rotor_ctrl.getMinAngle();
+        doc["maxAngle"] = rotor_ctrl.getMaxAngle();
+        doc["elEnabled"] = elev_ctrl.isEnabled();
+        doc["elAdcChannel"] = elev_ctrl.rotor.getADCChannel();
+        doc["elHasDAC"] = elev_ctrl.rotor.hasDAC();
+        doc["elUsePWM"] = elev_ctrl.rotor.getUsePWM();
+        doc["elPwmFreq"] = elev_ctrl.rotor.getPWMFreq();
+        doc["elReverseDelay"] = elev_ctrl.rotor.getReverseDelay();
+        doc["elMinAngle"] = elev_ctrl.getMinAngle();
+        doc["elMaxAngle"] = elev_ctrl.getMaxAngle();
+    }
+
     // => Send general settings to clients
     void sendSettings() {
         settings_buffer = MSG_ID_SETTINGS;
         settings_buffer += "|"; 
 
-        StaticJsonDocument<768> doc;
+        StaticJsonDocument<1024> doc;
         doc["version"] = version;
         doc["espID"] = esp_id;
         doc["ssid"] = WiFiFunctions::wifi_config.ssid;
@@ -111,11 +128,7 @@ namespace Settings {
         doc["hasScreen"] = has_screen;
         doc["useScreen"] = use_screen;
         doc["adcOk"] = rotor_ctrl.rotor.getADCStatus();
-        doc["usePWM"] = rotor_ctrl.rotor.getUsePWM();
-        doc["pwmFreq"] = rotor_ctrl.rotor.getPWMFreq();
-        doc["reverseDelay"] = rotor_ctrl.rotor.getReverseDelay();
-        doc["minAngle"] = rotor_ctrl.getMinAngle();
-        doc["maxAngle"] = rotor_ctrl.getMaxAngle();
+        addRotorSettings(doc);
         doc["md5"] = ESP.getSketchMD5();
         doc["bootMinutes"] = floor(millis() / 60000);
         doc["hostname"] = hostname;
@@ -155,12 +168,9 @@ namespace Settings {
         settings_buffer = MSG_ID_SETTINGS;
         settings_buffer += "|";
 
-        StaticJsonDocument<128> doc;
-        doc["usePWM"] = rotor_ctrl.rotor.getUsePWM();
-        doc["pwmFreq"] = rotor_ctrl.rotor.getPWMFreq();
-        doc["reverseDelay"] = rotor_ctrl.rotor.getReverseDelay();
-        doc["minAngle"] = rotor_ctrl.getMinAngle();
-        doc["maxAngle"] = rotor_ctrl.getMaxAngle();
+        StaticJsonDocument<512> doc;
+        doc["adcOk"] = rotor_ctrl.rotor.getADCStatus();
+        addRotorSettings(doc);
 
         serializeJson(doc, settings_buffer);
         websocket.textAll(settings_buffer);

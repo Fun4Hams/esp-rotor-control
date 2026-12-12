@@ -24,6 +24,10 @@
         </div>
       </div>
 
+      <p class="small txt-dark" v-if="settingsStore.hasElevation">
+        {{ $t('settings.hardware.adcInputs', { el: settingsStore.settings.elAdcChannel }) }}
+      </p>
+
       <p class="bold" v-if="settingsStore.settings.adcOk === false">
         {{ $t('settings.hardware.adcMissing') }}
       </p>

@@ -253,7 +253,7 @@ namespace Screen {
         }
 
         // Auto rotation indicator
-        if (rotor_ctrl.is_auto_rotating) {
+        if (rotor_ctrl.is_auto_rotating || elev_ctrl.is_auto_rotating) {
             screen->setCursor(113, 40);
             screen->print("AR");
         }
@@ -382,9 +382,13 @@ namespace Screen {
         moveCursor(1, 0);
         printDegree();
 
-        // Target
+        // Elevation (if enabled) or target
         screen->setCursor(16, SCREEN_HEIGHT / 4 * 3 - (CHAR_H * 3 / 2));
-        if (rotor_ctrl.is_auto_rotating) {
+        if (elev_ctrl.isEnabled()) {
+            screen->printf("%3.0f", round(elev_ctrl.rotor.last_angle));
+            moveCursor(1, 0);
+            printDegree();
+        } else if (rotor_ctrl.is_auto_rotating) {
             screen->printf("%3.0f", round(rotor_ctrl.auto_rotation_target));
             moveCursor(1, 0);
             printDegree();
@@ -416,11 +420,16 @@ namespace Screen {
         ly += CHAR_H + gap;
         screen->drawFastHLine(0, ly, 42, WHITE);
 
-        // Volts
+        // Elevation (if enabled) or volts
         ly += 1 + gap;
         screen->setCursor(0, ly);
-        float rotor_volts = rotor_ctrl.rotor.getRotorVolts();
-        screen->printf(rotor_volts < 9.995f ? "%4.2f V" : "%4.1f V", rotor_volts);
+        if (elev_ctrl.isEnabled()) {
+            screen->printf("E %3.0f", round(elev_ctrl.rotor.last_angle));
+            printDegree();
+        } else {
+            float rotor_volts = rotor_ctrl.rotor.getRotorVolts();
+            screen->printf(rotor_volts < 9.995f ? "%4.2f V" : "%4.1f V", rotor_volts);
+        }
 
         // ---
         ly += CHAR_H + gap;

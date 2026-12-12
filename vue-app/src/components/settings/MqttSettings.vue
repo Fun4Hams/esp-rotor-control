@@ -108,7 +108,7 @@
         <summary>{{ $t('settings.mqtt.topicsTitle') }}</summary>
         <ul class="topics monospace wrd-break">
           <li v-for="item in topics" :key="item.topic">
-            <span class="bold">{{ baseTopic }}/{{ item.topic }}</span>: {{ $t('settings.mqtt.topics.' + item.key, { min: s.minAngle, max: s.maxAngle }) }}
+            <span class="bold">{{ baseTopic }}/{{ item.topic }}</span>: {{ $t('settings.mqtt.topics.' + item.key, { min: s.minAngle, max: s.maxAngle, elMin: s.elMinAngle, elMax: s.elMaxAngle }) }}
             <template v-if="item.key === 'cmd'">{{ cmdExamples }}</template>
           </li>
         </ul>
@@ -159,7 +159,7 @@ watch(
   sync
 );
 
-const topics = [
+const azTopics = [
   { topic: 'state', key: 'state' },
   { topic: 'angle', key: 'angle' },
   { topic: 'status', key: 'status' },
@@ -170,8 +170,21 @@ const topics = [
   { topic: 'set/stop', key: 'stop' }
 ];
 
-const cmdExamples =
-  '{"target": 180}, {"rotation": 1}, {"rotation": 0}, {"speed": 60}';
+// Topics of the elevation rotor, only listed while it is enabled
+const elTopics = [
+  { topic: 'elevation', key: 'elevation' },
+  { topic: 'set/elevation', key: 'elTarget' },
+  { topic: 'set/elrotate', key: 'elRotate' },
+  { topic: 'set/elspeed', key: 'elSpeed' }
+];
+
+const topics = computed(() => (settingsStore.hasElevation ? [...azTopics, ...elTopics] : azTopics));
+
+const cmdExamples = computed(
+  () =>
+    '{"target": 180}, {"rotation": 1}, {"rotation": 0}, {"speed": 60}' +
+    (settingsStore.hasElevation ? ', {"elevation": 30}, {"elRotation": -1}' : '')
+);
 
 const defaultTopic = computed(() => 'rotorcontrol/' + (s.hostname || 'rotor'));
 const baseTopic = computed(() => {

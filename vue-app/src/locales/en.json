@@ -16,7 +16,8 @@
     "file": "File",
     "size": "Size",
     "voltage": "Voltage",
-    "toggleDscr": "Expand/collapse area '{title}'."
+    "toggleDscr": "Expand/collapse area '{title}'.",
+    "elevation": "Elevation"
   },
   "header": {
     "no": "No",
@@ -91,7 +92,8 @@
     "moveToBtn": "Rotate to favorite.",
     "deleteBtn": "Delete favorite.",
     "deleteAll": "Delete all favorites.",
-    "removeAlert": "Delete all favorites?"
+    "removeAlert": "Delete all favorites?",
+    "optional": "optional"
   },
   "settings": {
     "system": "System",
@@ -176,7 +178,11 @@
         "target": "rotate to angle in degrees ({min} to {max})",
         "rotate": "cw, ccw or stop",
         "speed": "max speed in % (0 to 100)",
-        "stop": "any payload stops the rotor"
+        "stop": "any payload stops the rotor (both rotors)",
+        "elevation": "current elevation in degrees (retained)",
+        "elTarget": "rotate to elevation in degrees ({elMin} to {elMax})",
+        "elRotate": "up, down or stop",
+        "elSpeed": "max elevation speed in % (0 to 100)"
       }
     },
     "rotctld": {
@@ -192,7 +198,11 @@
       "statusNotListening": "Not running",
       "statusClients": "No clients | 1 client | {n} clients",
       "usageTitle": "Usage",
-      "usage": "Supported commands: P (set_pos), p (get_pos), S (stop), K (park), M (move), R (reset), _ (get_info), s (get_status), \\dump_state and q (quit), also with the extended response prefix '+'. Elevation is ignored and reported as 0. Without 'Allow control' only position and status can be read, stop still works. A manual rotation (M) is stopped when its client disconnects. rotctld has no login: anyone who can reach the port can control the rotor."
+      "usage": "Supported commands: P (set_pos), p (get_pos), S (stop), K (park), M (move), R (reset), _ (get_info), s (get_status), \\dump_state and q (quit), also with the extended response prefix '+'. Without 'Allow control' only position and status can be read, stop still works. A manual rotation (M) is stopped when its client disconnects. rotctld has no login: anyone who can reach the port can control the rotor.",
+      "parkEl": "Park elevation (°)",
+      "invalidEl": "Park elevation {min} to {max}.",
+      "usageEl": "With the elevation rotor, P and K also set the elevation, p reports it, M accepts UP (2), DOWN (4) and the combinations, and \\dump_state reports rot_type=AzEl with the elevation range.",
+      "usageNoEl": "Without elevation rotor, the elevation is ignored and reported as 0."
     },
     "update": {
       "title": "Firmware Update",
@@ -235,7 +245,7 @@
     },
     "keyboard": {
       "title": "Keyboard Shortcuts",
-      "dscr": "Enables option to manually control the rotor using the arrow keys of your keyboard when in the controller tab."
+      "dscr": "Enables option to manually control the rotor using the arrow keys of your keyboard when in the controller tab. With the elevation rotor, Page Up / Page Down move it up / down."
     },
     "overlap": {
       "dscr": "Allow the rotor to use the overlap areas below 0° and above 360° (rotation range {min}° to {max}°) for automatic rotation."
@@ -252,14 +262,16 @@
       "freqBtnDscr": "Confirm and apply PWM frequency.",
       "groupSSR": "AC motor with solid state relay",
       "groupInverter": "AC motor with inverter / chopper (IGBT, MOSFET)",
-      "groupDC": "DC motor"
+      "groupDC": "DC motor",
+      "elDscr": "Controls the elevation speed by pulse width modulation (PWM) of the up/down outputs. When activated, an elevation speed output (DAC) is turned off. Applies to all users."
     },
     "rotationRange": {
       "title": "Rotation Range",
       "dscr": "Lowest and highest angle the rotor can turn to, as calibrated. Everything below 0° and above 360° is overlap. E.g. 0° to 450° for a rotor with 90° overlap at the end, or -10° to 370° for a rotor with 380° range calibrated to the middle. Limits targets from the web UI, favorites, MQTT and rotctld, and the overlap used for automatic rotation. Applies to all users.",
       "minLabel": "Start in degrees ({min} – {max})",
       "maxLabel": "End in degrees ({min} – {max})",
-      "btnDscr": "Confirm and apply the rotation range."
+      "btnDscr": "Confirm and apply the rotation range.",
+      "elDscr": "Lowest and highest elevation the rotor can turn to, as calibrated, e.g. 0° to 90°, or 0° to 180° for a rotor that can flip over. Limits targets from the web UI, favorites, MQTT and rotctld. Applies to all users."
     },
     "reverseDelay": {
       "title": "Reverse Delay",
@@ -292,7 +304,11 @@
         "boot": "BOOT button, do not press during power-up",
         "strapping": "strapping pin",
         "inputOnly": "input only, needs external pull-up"
-      }
+      },
+      "elDown": "Elevation down",
+      "elUp": "Elevation up",
+      "elSpeed": "Elevation speed (DAC)",
+      "none": "none (PWM only)"
     },
     "screen": {
       "title": "Display",
@@ -351,7 +367,17 @@
       "allOk": "All OK",
       "problem": "Problem",
       "adcMissing": "Without the A/D converter the rotor position cannot be read.",
-      "checkBus": "Check the wiring of the I²C bus (SDA GPIO {sda}, SCL GPIO {scl})."
+      "checkBus": "Check the wiring of the I²C bus (SDA GPIO {sda}, SCL GPIO {scl}).",
+      "adcInputs": "ADS1115 inputs: A0 azimuth, A{el} elevation."
+    },
+    "elevation": {
+      "title": "Elevation Rotor",
+      "dscr": "Enables a second rotor for the elevation. While it is off, all elevation controls and settings are hidden and its GPIO pins and ADC input are not used. Calibrate it under Calibration > Elevation and assign its pins under System > I/O Pins.",
+      "adcChannel": "ADS1115 input of the elevation voltage",
+      "pins": "Down: GPIO {down}, up: GPIO {up}.",
+      "speedDAC": "Speed voltage on GPIO {pin} (DAC).",
+      "speedPWM": "No speed voltage output: the speed can only be controlled with PWM on the up/down outputs.",
+      "confirmEnable": "Enable the elevation rotor?\n\nIts outputs (default GPIO 16 down, GPIO 17 up) become active. Check the I/O pins and the wiring first."
     }
   },
   "calibration": {
@@ -385,7 +411,7 @@
     "manual": {
       "dscr": "Here, the calibration parameters can be entered manually, where {comparison} must apply. The voltage may rise or fall from position 1 to position 2, so a potentiometer wired inversely is supported. The parameters will be rounded to 4 decimal places.",
       "btnDscr": "Confirm and apply calibration parameters.",
-      "errorAngle": "Position 2 azimuth must not be less than or equal to position 1 azimuth.",
+      "errorAngle": "The angle of position 2 must be greater than the angle of position 1.",
       "errorVoltage": "Position 1 and position 2 voltages must not be equal."
     },
     "guided": {
@@ -415,5 +441,14 @@
   "auth": {
     "viewOnly": "Logged in as {user} with view only access. Ask an admin for the rotate role to control the rotor.",
     "logoutDscr": "Logged in as {user} ({role}). Click to log out or switch user."
+  },
+  "elevation": {
+    "title": "Elevation",
+    "downDscr": "Move the elevation rotor down.",
+    "upDscr": "Move the elevation rotor up.",
+    "stopDscr": "Stop the elevation rotor.",
+    "gotoPlaceholder": "Elevation ({min}° – {max}°)",
+    "gotoDscr": "Rotate to this elevation.",
+    "speedDscr": "Speed of the elevation rotor."
   }
 }

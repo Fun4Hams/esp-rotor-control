@@ -40,7 +40,10 @@ namespace RotctlProtocol {
         ROT_STATUS_MOVING = 1 << 1,
         ROT_STATUS_MOVING_AZ = 1 << 2,
         ROT_STATUS_MOVING_LEFT = 1 << 3,
-        ROT_STATUS_MOVING_RIGHT = 1 << 4
+        ROT_STATUS_MOVING_RIGHT = 1 << 4,
+        ROT_STATUS_MOVING_EL = 1 << 5,
+        ROT_STATUS_MOVING_UP = 1 << 6,
+        ROT_STATUS_MOVING_DOWN = 1 << 7
     };
 
     const int ROT_SPEED_NOCHANGE = -1;
@@ -51,6 +54,7 @@ namespace RotctlProtocol {
     public:
         virtual ~Backend() {}
         virtual float getAzimuth() = 0;
+        virtual float getElevation() = 0;       // 0 without elevation rotor
         virtual int setPosition(float az, float el) = 0;
         virtual int stop() = 0;
         virtual int park() = 0;
@@ -60,6 +64,9 @@ namespace RotctlProtocol {
         virtual std::string getInfo() = 0;
         virtual float minAz() = 0;
         virtual float maxAz() = 0;
+        virtual bool hasElevation() = 0;
+        virtual float minEl() = 0;
+        virtual float maxEl() = 0;
         virtual int model() = 0;
     };
 

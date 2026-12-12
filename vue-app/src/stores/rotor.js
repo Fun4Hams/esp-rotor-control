@@ -34,6 +34,20 @@ export const useRotorStore = defineStore('rotor', () => {
         target: null
     });
 
+    // Optional elevation rotor, same keys. rotation: -1: DOWN, 0: Stop, 1: UP
+    const elRotor = reactive({
+        rotation: 0,
+        angle: 0.0,
+        adc_v: 0.0,
+        speed: 0,
+        target: null
+    });
+
+    // Rotor state of an axis ('az' or 'el')
+    function rotorOf(axis) {
+        return axis === 'el' ? elRotor : rotor;
+    }
+
     // *************
     //    Getters
     // *************
@@ -60,6 +74,11 @@ export const useRotorStore = defineStore('rotor', () => {
         return rotor.angle.toFixed(1);
     });
 
+    // Get elevation as string with one decimal
+    const elAngle1D = computed(() => {
+        return elRotor.angle.toFixed(1);
+    });
+
     // Get wether rotor is in overlap mode
     const isOverlap = computed(() => {
         return rotor.angle > 360 || rotor.angle < 0;
@@ -77,6 +96,11 @@ export const useRotorStore = defineStore('rotor', () => {
     // Get speed JSON message
     const getSpeedMsg = computed(() => {
         return JSON.stringify({ speed: rotor.speed });
+    });
+
+    // Get elevation speed JSON message
+    const getElSpeedMsg = computed(() => {
+        return JSON.stringify({ speed: elRotor.speed });
     });
 
     // Get rotation JSON message
@@ -107,9 +131,23 @@ export const useRotorStore = defineStore('rotor', () => {
         }
     );
 
+    // Reset elevation target when elevation rotation stops
+    watch(
+        () => elRotor.rotation,
+        (newRotation, oldRotation) => {
+            if (!newRotation && oldRotation) {
+                elRotor.target = null;
+            }
+        }
+    );
+
     // *****
     return {
         rotor,
+        elRotor,
+        rotorOf,
+        elAngle1D,
+        getElSpeedMsg,
         cardinal,
         angle,
         angle1D,

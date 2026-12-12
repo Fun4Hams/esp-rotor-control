@@ -119,6 +119,8 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         settings: 'SETTINGS',
         ui: 'UI',
         calibration: 'CALIBRATION',
+        elRotor: 'EL_ROTOR',
+        elCalibration: 'EL_CALIBRATION',
         favorites: 'FAVORITES',
         lock: 'LOCK',
         pins: 'PINS',
@@ -132,6 +134,8 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         [identifiers.settings]: receiveSettingsMsg,
         [identifiers.ui]: () => {},
         [identifiers.calibration]: receiveCalibrationMsg,
+        [identifiers.elRotor]: (msg) => receiveAxisMsg(msg, rotorStore.elRotor, 'elevation rotor'),
+        [identifiers.elCalibration]: (msg) => receiveAxisMsg(msg, settingsStore.elCalibration, 'elevation calibration'),
         [identifiers.favorites]: receiveFavoritesMsg,
         [identifiers.lock]: receiveLockMsg,
         [identifiers.pins]: receivePinsMsg,
@@ -167,6 +171,18 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
                 rotorStore.rotor[key] = rotorMsg[key];
             } else {
                 console.warn(`ERROR: key '${key}' not in rotor.`);
+            }
+        }
+    }
+
+    // Receiver for elevation messages, same keys as for the azimuth rotor
+    function receiveAxisMsg(msg, target, name) {
+        const parsedMsg = JSON.parse(msg);
+        for (let key in parsedMsg) {
+            if (key in target) {
+                target[key] = parsedMsg[key];
+            } else {
+                console.warn(`ERROR: key '${key}' not in ${name}.`);
             }
         }
     }
@@ -273,12 +289,30 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendMsg(identifiers.rotor, rotorStore.getTargetMessage(angle, uiStore.ui.useOverlap, uiStore.ui.useSmoothSpeed));
     }
 
-    function sendCalibration(a1, u1, a2, u2) {
-        sendMsg(identifiers.calibration, settingsStore.getCalibrationMsg(a1, u1, a2, u2));
+    // Elevation rotor: -1 DOWN, 0 stop, 1 UP
+    function sendElRotation(dir) {
+        sendMsg(identifiers.elRotor, rotorStore.getRotationMsg(dir));
     }
 
-    function sendDivider(r1, r2) {
-        sendMsg(identifiers.calibration, settingsStore.getDividerMsg(r1, r2));
+    function sendElSpeed() {
+        sendMsg(identifiers.elRotor, rotorStore.getElSpeedMsg);
+    }
+
+    function sendElTarget(angle) {
+        sendMsg(identifiers.elRotor, rotorStore.getTargetMessage(angle, false, uiStore.ui.useSmoothSpeed));
+    }
+
+    // Calibration of an axis ('az' or 'el')
+    function calibrationId(axis) {
+        return axis === 'el' ? identifiers.elCalibration : identifiers.calibration;
+    }
+
+    function sendCalibration(a1, u1, a2, u2, axis = 'az') {
+        sendMsg(calibrationId(axis), settingsStore.getCalibrationMsg(a1, u1, a2, u2));
+    }
+
+    function sendDivider(r1, r2, axis = 'az') {
+        sendMsg(calibrationId(axis), settingsStore.getDividerMsg(r1, r2));
     }
 
     function sendConfig(config) {
@@ -332,6 +366,9 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendRotation,
         sendSpeed,
         sendTarget,
+        sendElRotation,
+        sendElSpeed,
+        sendElTarget,
         sendCalibration,
         sendDivider,
         sendConfig,

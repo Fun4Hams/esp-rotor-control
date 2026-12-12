@@ -35,6 +35,7 @@ namespace Mqtt {
     volatile bool restart_pending = false;      // Config changed -> restart client in loop()
     volatile bool stop_pending = false;         // Connection lost during MQTT manual rotation
     volatile bool manual_rotation_by_mqtt = false;
+    volatile bool el_manual_rotation_by_mqtt = false;
     bool connected_prev = false;
     bool started = false;
 
@@ -45,6 +46,12 @@ namespace Mqtt {
         bool auto_rotating = false;
         float target = -1.0f;
         uint8_t speed = 255;
+        bool el_enabled = false;
+        float el_angle = -1000.0f;
+        int8_t el_rotation = 2;
+        bool el_auto_rotating = false;
+        float el_target = -1.0f;
+        uint8_t el_speed = 255;
     } last;
 
     Timer publishCheck(250);        // Check for state changes, 4 Hz
@@ -219,6 +226,7 @@ namespace Mqtt {
     std::mutex pending_mutex;           // Guards pending state
     String pending_state;
     String pending_angle;
+    String pending_elevation;           // Empty: elevation rotor disabled
     bool has_pending = false;
     TaskHandle_t publisher_task = nullptr;
 
@@ -226,8 +234,10 @@ namespace Mqtt {
     void publisherTask(void *param) {
         String state;
         String angle;
+        String elevation;
         String state_topic;
         String angle_topic;
+        String elevation_topic;
         for (;;) {
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             {
@@ -237,6 +247,7 @@ namespace Mqtt {
                 }
                 state = pending_state;
                 angle = pending_angle;
+                elevation = pending_elevation;
                 has_pending = false;
             }
             std::lock_guard<std::mutex> lock(client_mutex);
@@ -247,11 +258,15 @@ namespace Mqtt {
             angle_topic = base_topic + "/angle";
             esp_mqtt_client_publish(client, state_topic.c_str(), state.c_str(), state.length(), 0, 1);
             esp_mqtt_client_publish(client, angle_topic.c_str(), angle.c_str(), angle.length(), 0, 1);
+            if (!elevation.isEmpty()) {
+                elevation_topic = base_topic + "/elevation";
+                esp_mqtt_client_publish(client, elevation_topic.c_str(), elevation.c_str(), elevation.length(), 0, 1);
+            }
         }
     }
 
     // => Hand state over to the publisher task, replaces a state not sent yet
-    void publishLatest(const String &state, const String &angle) {
+    void publishLatest(const String &state, const String &angle, const String &elevation) {
         if (publisher_task == nullptr) {
             return;
         }
@@ -259,17 +274,18 @@ namespace Mqtt {
             std::lock_guard<std::mutex> lock(pending_mutex);
             pending_state = state;
             pending_angle = angle;
+            pending_elevation = elevation;
             has_pending = true;
         }
         xTaskNotifyGive(publisher_task);
     }
 
-    // => Current rotation as -1 (CCW), 0 (stopped), 1 (CW)
-    int8_t getRotation() {
-        if (!rotor_ctrl.is_rotating) {
+    // => Current rotation as -1 (CCW / DOWN), 0 (stopped), 1 (CW / UP)
+    int8_t getRotation(const Rotor::RotorController &ctrl = rotor_ctrl) {
+        if (!ctrl.is_rotating) {
             return 0;
         }
-        return rotor_ctrl.direction ? 1 : -1;
+        return ctrl.direction ? 1 : -1;
     }
 
     // => Publish full rotor state
@@ -279,7 +295,7 @@ namespace Mqtt {
         const bool auto_rotating = rotor_ctrl.is_auto_rotating;
         const float target = rotor_ctrl.auto_rotation_target;
 
-        StaticJsonDocument<384> doc;
+        StaticJsonDocument<768> doc;
         doc["angle"] = round(angle * 10.0) / 10.0;
         doc["rotation"] = rotation;
         doc["direction"] = rotation == 0 ? "stop" : (rotation > 0 ? "cw" : "ccw");
@@ -300,9 +316,40 @@ namespace Mqtt {
         doc["uptime"] = millis() / 1000;
         doc["version"] = version;
 
+        // Elevation rotor, only if enabled
+        const bool el_enabled = elev_ctrl.isEnabled();
+        const float el_angle = elev_ctrl.rotor.last_angle;
+        const int8_t el_rotation = getRotation(elev_ctrl);
+        const bool el_auto_rotating = elev_ctrl.is_auto_rotating;
+        const float el_target = elev_ctrl.auto_rotation_target;
+        doc["elEnabled"] = el_enabled;
+        if (el_enabled) {
+            doc["elevation"] = round(el_angle * 10.0) / 10.0;
+            doc["elRotation"] = el_rotation;
+            doc["elDirection"] = el_rotation == 0 ? "stop" : (el_rotation > 0 ? "up" : "down");
+            doc["elAutoRotating"] = el_auto_rotating;
+            if (el_auto_rotating) {
+                doc["elTarget"] = round(el_target * 10.0) / 10.0;
+            } else {
+                doc["elTarget"] = nullptr;
+            }
+            doc["elSpeed"] = elev_ctrl.max_speed;
+            doc["elCurrentSpeed"] = elev_ctrl.current_speed;
+            doc["elAngularSpeed"] = round(elev_ctrl.angular_speed * 10.0) / 10.0;
+            doc["elAdcVolts"] = round(elev_ctrl.rotor.last_adc_volts * 10000.0) / 10000.0;
+            doc["elRotorVolts"] = round(elev_ctrl.rotor.getRotorVolts() * 1000.0) / 1000.0;
+        }
+
         String payload;
         serializeJson(doc, payload);
-        publishLatest(payload, String(angle, 1));
+        publishLatest(payload, String(angle, 1), el_enabled ? String(el_angle, 1) : String());
+
+        last.el_enabled = el_enabled;
+        last.el_angle = el_angle;
+        last.el_rotation = el_rotation;
+        last.el_auto_rotating = el_auto_rotating;
+        last.el_target = el_target;
+        last.el_speed = elev_ctrl.max_speed;
 
         last.angle = angle;
         last.rotation = rotation;
@@ -318,7 +365,14 @@ namespace Mqtt {
                getRotation() != last.rotation ||
                rotor_ctrl.is_auto_rotating != last.auto_rotating ||
                (rotor_ctrl.is_auto_rotating && rotor_ctrl.auto_rotation_target != last.target) ||
-               rotor_ctrl.max_speed != last.speed;
+               rotor_ctrl.max_speed != last.speed ||
+               elev_ctrl.isEnabled() != last.el_enabled ||
+               (elev_ctrl.isEnabled() &&
+                (abs(elev_ctrl.rotor.last_angle - last.el_angle) >= 0.5f ||
+                 getRotation(elev_ctrl) != last.el_rotation ||
+                 elev_ctrl.is_auto_rotating != last.el_auto_rotating ||
+                 (elev_ctrl.is_auto_rotating && elev_ctrl.auto_rotation_target != last.el_target) ||
+                 elev_ctrl.max_speed != last.el_speed));
     }
 
     // ********
@@ -377,9 +431,56 @@ namespace Mqtt {
         rotor_ctrl.setMaxSpeed((uint8_t) constrain((int) speed, 0, 100));
     }
 
+    // => Rotate elevation rotor to target angle, uses the UI default for smooth speed
+    void commandElevation(float angle, bool use_smooth_speed = true) {
+        if (!elev_ctrl.isEnabled()) {
+            Serial.println("[MQTT] Error: Elevation rotor is disabled.");
+            return;
+        }
+        if (!elev_ctrl.isValidTarget(angle)) {
+            Serial.print("[MQTT] Error: Elevation out of range (");
+            Serial.print(elev_ctrl.getMinAngle());
+            Serial.print(" to ");
+            Serial.print(elev_ctrl.getMaxAngle());
+            Serial.println(").");
+            return;
+        }
+        el_manual_rotation_by_mqtt = false;
+        elev_ctrl.rotateTo(angle, false, use_smooth_speed);
+    }
+
+    // => Start / stop manual elevation rotation: -1 DOWN, 0 stop, 1 UP
+    void commandElRotation(int rotation) {
+        if (!elev_ctrl.isEnabled()) {
+            Serial.println("[MQTT] Error: Elevation rotor is disabled.");
+            return;
+        }
+        switch (rotation) {
+            case 0:
+                el_manual_rotation_by_mqtt = false;
+                elev_ctrl.stop();
+                break;
+            case -1:
+            case 1:
+                elev_ctrl.startRotation(rotation > 0 ? 1 : 0);
+                el_manual_rotation_by_mqtt = elev_ctrl.is_rotating;
+                break;
+            default:
+                Serial.println("[MQTT] Error: Invalid elevation rotation.");
+        }
+    }
+
+    // => Set max elevation speed 0 to 100 %
+    void commandElSpeed(float speed) {
+        if (isnan(speed) || !elev_ctrl.isEnabled()) {
+            return;
+        }
+        elev_ctrl.setMaxSpeed((uint8_t) constrain((int) speed, 0, 100));
+    }
+
     // => JSON command, same keys as the web UI's ROTOR message
     void commandJson(const String &payload) {
-        StaticJsonDocument<192> doc;
+        StaticJsonDocument<256> doc;
         DeserializationError err = deserializeJson(doc, payload);
         if (err) {
             Serial.print("[MQTT] Error: JSON parse failed: ");
@@ -404,6 +505,23 @@ namespace Mqtt {
             commandTarget(val.as<float>(),
                           overlap.isNull() ? true : overlap.as<bool>(),
                           smooth.isNull() ? true : smooth.as<bool>());
+        }
+
+        // Elevation rotor
+        val = doc["elSpeed"];
+        if (!val.isNull()) {
+            commandElSpeed(val.as<float>());
+        }
+
+        val = doc["elRotation"];
+        if (!val.isNull()) {
+            commandElRotation(val.as<int>());
+        }
+
+        val = doc["elevation"];
+        if (!val.isNull()) {
+            JsonVariant smooth = doc["useSmoothSpeed"];
+            commandElevation(val.as<float>(), smooth.isNull() ? true : smooth.as<bool>());
         }
     }
 
@@ -445,8 +563,32 @@ namespace Mqtt {
                 commandRotation(0);
             }
 
+        } else if (sub == "set/elevation") {
+            if (isNumber(payload)) {
+                commandElevation(payload.toFloat());
+            }
+
+        } else if (sub == "set/elspeed") {
+            if (isNumber(payload)) {
+                commandElSpeed(payload.toFloat());
+            }
+
+        } else if (sub == "set/elrotate") {
+            payload.toLowerCase();
+            if (payload == "up" || payload == "1") {
+                commandElRotation(1);
+            } else if (payload == "down" || payload == "-1") {
+                commandElRotation(-1);
+            } else if (payload == "stop" || payload == "0") {
+                commandElRotation(0);
+            }
+
         } else if (sub == "set/stop") {
+            // Stops both rotors
             commandRotation(0);
+            if (elev_ctrl.isEnabled()) {
+                commandElRotation(0);
+            }
         }
     }
 
@@ -476,7 +618,7 @@ namespace Mqtt {
                 }
                 connected = false;
                 // A manual rotation started via MQTT can't be stopped via MQTT anymore
-                if (manual_rotation_by_mqtt) {
+                if (manual_rotation_by_mqtt || el_manual_rotation_by_mqtt) {
                     stop_pending = true;
                 }
                 break;
@@ -575,6 +717,7 @@ namespace Mqtt {
         client = nullptr;
         connected = false;
         manual_rotation_by_mqtt = false;
+        el_manual_rotation_by_mqtt = false;
     }
 
     // => Start the client if enabled, call once WiFi is connected
@@ -608,12 +751,20 @@ namespace Mqtt {
                 Serial.println("[MQTT] Connection lost during rotation, stopping rotor.");
                 rotor_ctrl.stop();
             }
+            if (el_manual_rotation_by_mqtt && elev_ctrl.is_rotating && !elev_ctrl.is_auto_rotating) {
+                Serial.println("[MQTT] Connection lost during elevation rotation, stopping elevation rotor.");
+                elev_ctrl.stop();
+            }
             manual_rotation_by_mqtt = false;
+            el_manual_rotation_by_mqtt = false;
         }
 
         // Manual rotation was stopped by someone else
         if (manual_rotation_by_mqtt && !rotor_ctrl.is_rotating) {
             manual_rotation_by_mqtt = false;
+        }
+        if (el_manual_rotation_by_mqtt && !elev_ctrl.is_rotating) {
+            el_manual_rotation_by_mqtt = false;
         }
 
         // Connection state changed -> tell web clients, publish full state

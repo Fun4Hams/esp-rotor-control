@@ -64,7 +64,9 @@ import {
     faUser,
     faEye,
     faRightFromBracket,
-    faTrash
+    faTrash,
+    faArrowsUpDown,
+    faArrowUp
 } from '@fortawesome/free-solid-svg-icons';
 
 library.add(
@@ -119,7 +121,9 @@ library.add(
     faUser,
     faEye,
     faRightFromBracket,
-    faTrash
+    faTrash,
+    faArrowsUpDown,
+    faArrowUp
 );
 
 

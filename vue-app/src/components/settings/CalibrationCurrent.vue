@@ -20,28 +20,28 @@
       <div class="flex-cst gap-half current-cal">
         <div class="border-box flex-csp gap-one flex-grow current-cal-pos">
           <span class="small txt-dark no-wrap">Position 1:</span>
-          <span class="no-wrap r-align" :title="'Pos 1. ' + $t('commons.azimut')"
-            >{{ settingsStore.calibration.a1 }}°</span
+          <span class="no-wrap r-align" :title="'Pos 1. ' + axisLabel"
+            >{{ cal.a1 }}°</span
           >
-          <span class="no-wrap r-align" :title="'Pos 1. ' + $t('calibration.voltage.adc') + ' (' + $t('calibration.voltage.rotor') + ': ' + (settingsStore.calibration.u1 * settingsStore.dividerFactor).toFixed(3) + ' V)'"
-            >{{ settingsStore.calibration.u1 }} V</span
+          <span class="no-wrap r-align" :title="'Pos 1. ' + $t('calibration.voltage.adc') + ' (' + $t('calibration.voltage.rotor') + ': ' + (cal.u1 * settingsStore.dividerFactorOf(props.axis)).toFixed(3) + ' V)'"
+            >{{ cal.u1 }} V</span
           >
         </div>
 
         <div class="border-box flex-csp gap-one flex-grow current-cal-pos">
           <span class="small txt-dark no-wrap">Position 2:</span>
-          <span class="no-wrap r-align" :title="'Pos 2. ' + $t('commons.azimut')"
-            >{{ settingsStore.calibration.a2 }}°</span
+          <span class="no-wrap r-align" :title="'Pos 2. ' + axisLabel"
+            >{{ cal.a2 }}°</span
           >
-          <span class="no-wrap r-align" :title="'Pos 2. ' + $t('calibration.voltage.adc') + ' (' + $t('calibration.voltage.rotor') + ': ' + (settingsStore.calibration.u2 * settingsStore.dividerFactor).toFixed(3) + ' V)'"
-            >{{ settingsStore.calibration.u2 }} V</span
+          <span class="no-wrap r-align" :title="'Pos 2. ' + $t('calibration.voltage.adc') + ' (' + $t('calibration.voltage.rotor') + ': ' + (cal.u2 * settingsStore.dividerFactorOf(props.axis)).toFixed(3) + ' V)'"
+            >{{ cal.u2 }} V</span
           >
         </div>
       </div>
 
       <p class="small txt-dark">
         {{ $t('calibration.current.direction') }}:
-        <span>{{ settingsStore.calibration.inverted ? $t('calibration.current.inverted') : $t('calibration.current.normal') }}</span>
+        <span>{{ cal.inverted ? $t('calibration.current.inverted') : $t('calibration.current.normal') }}</span>
       </p>
     </template>
   </SettingCard>
@@ -50,6 +50,7 @@
 <script setup>
 import SettingCard from '@/components/settings/SettingCard.vue';
 
+import { computed } from 'vue';
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 
@@ -58,9 +59,22 @@ import { useSettingsStore } from '@/stores/settings';
 const umbrellaStore = useUmbrellaStore();
 const settingsStore = useSettingsStore();
 
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+const cal = computed(() => settingsStore.calibrationOf(props.axis));
+const axisLabel = computed(() => t(props.axis === 'el' ? 'commons.elevation' : 'commons.azimut'));
+
+// Default calibration (a1, u1, a2, u2) of each axis
+const defaults = {
+  az: [0.0, 0.0333, 450, 2.7333],
+  el: [0.0, 0.0, 90, 1.5]
+};
+
 function resetCalibration(event) {
   if (confirm(t('calibration.current.confirmMessage'))) {
-    umbrellaStore.sendCalibration(0.0, 0.0333, 450, 2.7333);
+    umbrellaStore.sendCalibration(...defaults[props.axis], props.axis);
   }
 }
 </script>

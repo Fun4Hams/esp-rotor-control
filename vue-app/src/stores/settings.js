@@ -23,11 +23,39 @@ export const useSettingsStore = defineStore('settings', () => {
     const maxAngleMin = 360;
     const maxAngleMax = 540;
 
+    // Allowed elevation range in degrees (see globals.h)
+    const elMinAngleMin = -90;
+    const elMinAngleMax = 0;
+    const elMaxAngleMin = 45;
+    const elMaxAngleMax = 180;
+
+    // Allowed ADS1115 inputs of the elevation voltage, A0 is azimuth (see globals.h)
+    const elAdcChannels = [1, 2, 3];
+
+    // Rotation range limits of an axis ('az' or 'el')
+    function angleLimits(axis) {
+        return axis === 'el'
+            ? { minMin: elMinAngleMin, minMax: elMinAngleMax, maxMin: elMaxAngleMin, maxMax: elMaxAngleMax }
+            : { minMin: minAngleMin, minMax: minAngleMax, maxMin: maxAngleMin, maxMax: maxAngleMax };
+    }
+
+    // Settings key of an axis: elevation keys have the prefix 'el', e.g. usePWM -> elUsePWM
+    function axisKey(axis, key) {
+        return axis === 'el' ? 'el' + key.charAt(0).toUpperCase() + key.slice(1) : key;
+    }
+
+    // Value of a setting of an axis
+    function axisSetting(axis, key) {
+        return settings[axisKey(axis, key)];
+    }
+
     // Allowed I/O pins for each function, keep in sync with firmware (Pins.cpp)
     // ESP32-WROOM-32 (DevKit V4). Never used: 1, 3 (serial), 6 - 11 (flash),
     // 12 (flash voltage strapping), 36, 39 (spurious interrupts with WiFi).
     const rotPins = [16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
     const generalPins = [4, 5, 13, 14, 15, ...rotPins].sort((a, b) => a - b);
+    // No pin, only allowed for the optional elevation speed output (PIN_NONE in globals.h)
+    const pinNone = 255;
     const allowedPins = {
         ccw: rotPins,
         cw: rotPins,
@@ -35,8 +63,14 @@ export const useSettingsStore = defineStore('settings', () => {
         sda: generalPins,
         scl: generalPins,
         led: [2, ...generalPins],
-        button: [0, ...generalPins, 34, 35]
+        button: [0, ...generalPins, 34, 35],
+        elDown: rotPins,
+        elUp: rotPins,
+        elSpeed: [pinNone, 25, 26]
     };
+
+    // Pins of the elevation rotor, only shown and sent while it is enabled
+    const elPinNames = ['elDown', 'elUp', 'elSpeed'];
 
     // Notes shown next to pins with restrictions (i18n keys in settings.pins.notes)
     const pinNotes = {
@@ -67,13 +101,33 @@ export const useSettingsStore = defineStore('settings', () => {
         r2: 35000    // Voltage divider, ADC input -- R2 -- GND
     });
 
+    // Calibration of the optional elevation rotor, same keys
+    const elCalibration = reactive({
+        u1: 0.0,
+        u2: 0.0,
+        a1: 0.0,
+        a2: 0.0,
+        offset: 0.0,
+        inverted: false,
+        r1: 100000,
+        r2: 35000
+    });
+
+    // Calibration of an axis ('az' or 'el')
+    function calibrationOf(axis) {
+        return axis === 'el' ? elCalibration : calibration;
+    }
+
     // Factor from ADC input voltage to rotor voltage, (R1 + R2) / R2
-    const dividerFactor = computed(() => {
-        if (!(calibration.r2 > 0)) {
+    function dividerFactorOf(axis) {
+        const cal = calibrationOf(axis);
+        if (!(cal.r2 > 0)) {
             return 1.0;
         }
-        return (calibration.r1 + calibration.r2) / calibration.r2;
-    });
+        return (cal.r1 + cal.r2) / cal.r2;
+    }
+
+    const dividerFactor = computed(() => dividerFactorOf('az'));
 
     // Favorites [{id, name, angle},...]
     const favorites = reactive({
@@ -105,6 +159,9 @@ export const useSettingsStore = defineStore('settings', () => {
         scl: null,
         led: null,
         button: null,
+        elDown: null,
+        elUp: null,
+        elSpeed: null,
         rebootRequired: false
     });
 
@@ -122,6 +179,14 @@ export const useSettingsStore = defineStore('settings', () => {
         reverseDelay: 1000,
         minAngle: 0,
         maxAngle: 450,
+        elEnabled: false,
+        elAdcChannel: 1,
+        elHasDAC: false,
+        elUsePWM: false,
+        elPwmFreq: 1000,
+        elReverseDelay: 1000,
+        elMinAngle: 0,
+        elMaxAngle: 90,
         md5: '--',
         bootMinutes: '1786',
         hostname: '',
@@ -138,6 +203,7 @@ export const useSettingsStore = defineStore('settings', () => {
         rotctldPort: 4533,
         rotctldControl: true,
         rotctldParkAz: 0,
+        rotctldParkEl: 0,
         rotctldClients: 0,
         rotctldListening: false
     });
@@ -218,15 +284,20 @@ export const useSettingsStore = defineStore('settings', () => {
         return JSON.stringify(settings, ['minAngle', 'maxAngle']);
     });
 
-    // Is min. rotation angle (in degrees) valid?
-    function isValidMinAngle(angle) {
-        return Number.isInteger(angle) && angle >= minAngleMin && angle <= minAngleMax;
+    // Is min. rotation angle (in degrees) of an axis valid?
+    function isValidMinAngle(angle, axis = 'az') {
+        const l = angleLimits(axis);
+        return Number.isInteger(angle) && angle >= l.minMin && angle <= l.minMax;
     }
 
-    // Is max. rotation angle (in degrees) valid?
-    function isValidMaxAngle(angle) {
-        return Number.isInteger(angle) && angle >= maxAngleMin && angle <= maxAngleMax;
+    // Is max. rotation angle (in degrees) of an axis valid?
+    function isValidMaxAngle(angle, axis = 'az') {
+        const l = angleLimits(axis);
+        return Number.isInteger(angle) && angle >= l.maxMin && angle <= l.maxMax;
     }
+
+    // Is the elevation rotor in use?
+    const hasElevation = computed(() => settings.elEnabled === true);
 
     // Is reverse delay (in ms) valid?
     function isValidReverseDelay(delay) {
@@ -238,11 +309,16 @@ export const useSettingsStore = defineStore('settings', () => {
         return Number.isInteger(freq) && freq >= pwmFreqMin && freq <= pwmFreqMax;
     }
 
+    // Pin functions in use: the elevation pins only while the elevation rotor is enabled
+    const activePinNames = computed(() =>
+        Object.keys(allowedPins).filter((name) => hasElevation.value || !elPinNames.includes(name))
+    );
+
     // Is I/O pin allowed for given function and not used by any other function?
     function isValidPin(newPins, name) {
-        const isDuplicate = Object.keys(allowedPins).some(
-            (other) => other !== name && newPins[other] === newPins[name]
-        );
+        const isDuplicate =
+            newPins[name] !== pinNone &&
+            activePinNames.value.some((other) => other !== name && newPins[other] === newPins[name]);
         return !isDuplicate && allowedPins[name].includes(newPins[name]);
     }
 
@@ -315,7 +391,7 @@ export const useSettingsStore = defineStore('settings', () => {
     }
 
     // Add a new favorite if max number of favorites has not been reached
-    function addFavorite(newName, newAngle) {
+    function addFavorite(newName, newAngle, newElevation = null) {
         if (this.hasMaxFavorites) {
             return false;
         }
@@ -324,6 +400,10 @@ export const useSettingsStore = defineStore('settings', () => {
             name: newName,
             angle: newAngle
         };
+        // Elevation is optional, favorites without keep the current elevation
+        if (newElevation !== null) {
+            newFavorite.elevation = newElevation;
+        }
         favorites.array.push(newFavorite);
         reapplyFavoriteSorting();
         umbrellaStore.sendFavorites();
@@ -435,42 +515,65 @@ export const useSettingsStore = defineStore('settings', () => {
     // Rotor settings
     // --------------
 
+    // Set rotor settings of an axis ('az' or 'el'), e.g. { usePWM: true }.
+    // Elevation keys get the prefix 'el'.
+    function setAxisSettings(axis, values) {
+        const msg = {};
+        for (const key in values) {
+            settings[axisKey(axis, key)] = values[key];
+            msg[axisKey(axis, key)] = values[key];
+        }
+        umbrellaStore.sendConfig(msg);
+    }
+
     // Toggle on/off speed control via PWM
-    function togglePWM() {
+    function togglePWM(axis = 'az') {
         if (!isLockedByElse.value) {
-            settings.usePWM = !settings.usePWM;
-            umbrellaStore.sendRotorSettings();
+            setAxisSettings(axis, { usePWM: !axisSetting(axis, 'usePWM') });
         }
     }
 
     // Set PWM frequency
-    function setPWMFreq(freq) {
+    function setPWMFreq(freq, axis = 'az') {
         if (!isLockedByElse.value && isValidPWMFreq(freq)) {
-            settings.pwmFreq = freq;
-            umbrellaStore.sendPWMFreq();
+            setAxisSettings(axis, { pwmFreq: freq });
         }
     }
 
     // Set reverse delay in ms
-    function setReverseDelay(delay) {
+    function setReverseDelay(delay, axis = 'az') {
         if (!isLockedByElse.value && isValidReverseDelay(delay)) {
-            settings.reverseDelay = delay;
-            umbrellaStore.sendReverseDelay();
+            setAxisSettings(axis, { reverseDelay: delay });
         }
     }
 
     // Set rotation range in degrees
-    function setRotationRange(min, max) {
-        if (!isLockedByElse.value && isValidMinAngle(min) && isValidMaxAngle(max)) {
-            settings.minAngle = min;
-            settings.maxAngle = max;
-            umbrellaStore.sendRotationRange();
+    function setRotationRange(min, max, axis = 'az') {
+        if (!isLockedByElse.value && isValidMinAngle(min, axis) && isValidMaxAngle(max, axis) && min < max) {
+            setAxisSettings(axis, { minAngle: min, maxAngle: max });
         }
     }
 
-    // Set I/O pins, state is updated when controller responds
+    // Enable / disable the elevation rotor
+    function setElevationEnabled(enable) {
+        if (!isLockedByElse.value) {
+            settings.elEnabled = enable;
+            umbrellaStore.sendConfig({ elEnabled: enable });
+        }
+    }
+
+    // Set ADS1115 input of the elevation voltage
+    function setElAdcChannel(channel) {
+        if (!isLockedByElse.value && elAdcChannels.includes(channel)) {
+            settings.elAdcChannel = channel;
+            umbrellaStore.sendConfig({ elAdcChannel: channel });
+        }
+    }
+
+    // Set I/O pins, state is updated when controller responds.
+    // Elevation pins are left out while the elevation rotor is disabled.
     function setPins(newPins) {
-        const names = Object.keys(allowedPins);
+        const names = activePinNames.value;
         if (!isLockedByElse.value && names.every((name) => isValidPin(newPins, name))) {
             umbrellaStore.sendPins(JSON.stringify(newPins, names));
         }
@@ -486,7 +589,24 @@ export const useSettingsStore = defineStore('settings', () => {
     // *************
     return {
         allowedPins,
+        pinNone,
+        elPinNames,
+        activePinNames,
         pinNotes,
+        elMinAngleMin,
+        elMinAngleMax,
+        elMaxAngleMin,
+        elMaxAngleMax,
+        elAdcChannels,
+        angleLimits,
+        axisKey,
+        axisSetting,
+        hasElevation,
+        setElevationEnabled,
+        setElAdcChannel,
+        elCalibration,
+        calibrationOf,
+        dividerFactorOf,
         pins,
         isValidPin,
         setPins,

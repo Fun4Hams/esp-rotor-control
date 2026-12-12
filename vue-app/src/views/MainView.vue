@@ -12,13 +12,17 @@
       <template v-if="authStore.canRotate">
         <ManualRotation></ManualRotation>
         <SpeedControl></SpeedControl>
+        <ElevationControl v-if="settingsStore.hasElevation"></ElevationControl>
         <Lock></Lock>
         <Favorites></Favorites>
       </template>
-      <p v-else class="view-only border-box flex-cl gap-half">
-        <Icon icon="fa-solid fa-eye"></Icon>
-        <span>{{ $t('auth.viewOnly', { user: authStore.auth.user }) }}</span>
-      </p>
+      <template v-else>
+        <ElevationControl v-if="settingsStore.hasElevation" :interactive="false"></ElevationControl>
+        <p class="view-only border-box flex-cl gap-half">
+          <Icon icon="fa-solid fa-eye"></Icon>
+          <span>{{ $t('auth.viewOnly', { user: authStore.auth.user }) }}</span>
+        </p>
+      </template>
     </aside>
   </main>
 </template>
@@ -29,13 +33,16 @@ import SpeedControl from '@/components/SpeedControl.vue';
 import ManualRotation from '@/components/ManualRotation.vue';
 import Favorites from '@/components/Favorites.vue';
 import Lock from '@/components/Lock.vue';
+import ElevationControl from '@/components/ElevationControl.vue';
 
 import { onBeforeMount } from 'vue';
 import { useUIStore } from '@/stores/ui';
 import { useAuthStore } from '@/stores/auth';
+import { useSettingsStore } from '@/stores/settings';
 
 const uiStore = useUIStore();
 const authStore = useAuthStore();
+const settingsStore = useSettingsStore();
 
 onBeforeMount(() => {
   uiStore.enableHeaderLinks();

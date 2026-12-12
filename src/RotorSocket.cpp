@@ -62,6 +62,9 @@ namespace RotorSocket {
         rotor_ctrl.messenger.sendSpeed();
         rotor_ctrl.messenger.sendCalibration();
         rotor_ctrl.messenger.sendLastRotation(false);
+        elev_ctrl.messenger.sendSpeed();
+        elev_ctrl.messenger.sendCalibration();
+        elev_ctrl.messenger.sendLastRotation(true);
         favorites.send();
 
         // -----
@@ -123,11 +126,91 @@ namespace RotorSocket {
 
   // => Minimum role needed to send a message type
   Users::Role requiredRole(const String &identifier) {
-    if (identifier == MSG_ID_ROTOR || identifier == MSG_ID_LOCK || identifier == MSG_ID_FAVORITES) {
+    if (identifier == MSG_ID_ROTOR || identifier == MSG_ID_EL_ROTOR ||
+        identifier == MSG_ID_LOCK || identifier == MSG_ID_FAVORITES) {
       return Users::ROLE_ROTATE;
     }
     // Calibration, settings, pins, users and anything unknown
     return Users::ROLE_ADMIN;
+  }
+
+  // => Rotor message: rotation, speed, auto-rotation. Same format for both axes,
+  // for the elevation rotation -1 is DOWN and 1 is UP.
+  void receiveRotor(Rotor::RotorController &ctrl, const char* json) {
+    StaticJsonDocument<96> doc;
+    DeserializationError err = deserializeJson(doc, json);
+    if (err) {
+      Serial.print("[Websocket] Error: JSON parse failed: ");
+      Serial.println(err.f_str());
+      return;
+    }
+
+    // Rotation
+    JsonVariant val = doc["rotation"];
+    if (!val.isNull()) {
+      switch (val.as<const int>()) {
+        case 0:
+          ctrl.stop(); break;
+        case -1:
+          ctrl.startRotation(0); break;
+        case 1:
+          ctrl.startRotation(1); break;
+      }
+    }
+
+    // Speed
+    val = doc["speed"];
+    if (!val.isNull()) {
+      ctrl.setMaxSpeed((uint8_t) constrain(val.as<int>(), 0, 100));
+    }
+
+    // Auto-rotation request
+    val = doc["target"];
+    if (!val.isNull()) {
+      JsonVariant use_overlap = doc["useOverlap"];
+      JsonVariant use_smooth_speed = doc["useSmoothSpeed"];
+
+      if (!use_overlap.isNull() && !use_smooth_speed.isNull()) {
+        ctrl.rotateTo(val.as<const float>(),
+                      use_overlap.as<const bool>(),
+                      use_smooth_speed.as<const bool>());
+      }
+    }
+  }
+
+  // => Calibration message, same format for both axes
+  void receiveCalibration(Rotor::RotorController &ctrl, const char* json) {
+    StaticJsonDocument<128> doc;
+    DeserializationError err = deserializeJson(doc, json);
+    if (err) {
+      Serial.print("[Websocket] Error: JSON parse failed: ");
+      Serial.println(err.f_str());
+      return;
+    }
+
+    // Calibration
+    JsonVariant cal_u1 = doc["u1"];
+    JsonVariant cal_u2 = doc["u2"];
+    JsonVariant cal_a1 = doc["a1"];
+    JsonVariant cal_a2 = doc["a2"];
+    if (!cal_u1.isNull() && !cal_u2.isNull()
+        && !cal_a1.isNull() && !cal_a2.isNull()) {
+      ctrl.setCalibration(cal_u1.as<const float>(), cal_u2.as<const float>(),
+                          cal_a1.as<const float>(), cal_a2.as<const float>());
+    }
+
+    // Angle offset
+    JsonVariant offset = doc["offset"];
+    if (!offset.isNull()) {
+      ctrl.setAngleOffset(offset.as<float>());
+    }
+
+    // Voltage divider
+    JsonVariant div_r1 = doc["r1"];
+    JsonVariant div_r2 = doc["r2"];
+    if (!div_r1.isNull() && !div_r2.isNull()) {
+      ctrl.setDivider(div_r1.as<float>(), div_r2.as<float>());
+    }
   }
 
   void socketReceive(AsyncWebSocketClient* client, char* msg, const size_t len) {
@@ -171,99 +254,16 @@ namespace RotorSocket {
       return;
     }
 
-    // ----- ROTOR -----
-    // -----------------
-    if (identifier == MSG_ID_ROTOR) {
-      // Deserialize JSON
-      StaticJsonDocument<50> doc;
-      DeserializationError err = deserializeJson(doc, msg + sep_idx + 1);
-
-      // Test wether deserialization succeeded
-      if (err) {
-        Serial.print("[Websocket] Error: JSON parse failed: ");
-        Serial.println(err.f_str());
-        return;
-      }
-
-      // \/\/ Unpack message \/\/
-      // Rotation
-      JsonVariant val;
-      val = doc["rotation"];
-      if (!val.isNull()) {
-        switch (val.as<const int>()) {
-          case 0: 
-            rotor_ctrl.stop(); break;
-          case -1:
-            rotor_ctrl.startRotation(0); break;
-          case 1:
-            rotor_ctrl.startRotation(1); break;
-        }
-      }
-
-      // Speed
-      val = doc["speed"];
-      if (!val.isNull()) {
-        if (val < 0) {
-          rotor_ctrl.setMaxSpeed(0);
-        } else if (val > 100) {
-          rotor_ctrl.setMaxSpeed(100);
-        } else {
-          rotor_ctrl.setMaxSpeed(val.as<const uint8_t>());
-        }
-      }
-
-      // Auto-rotation request
-      val = doc["target"];
-      if (!val.isNull()) {
-        JsonVariant use_overlap = doc["useOverlap"];
-        JsonVariant use_smooth_speed = doc["useSmoothSpeed"];
-
-        if (!use_overlap.isNull() && !use_smooth_speed.isNull()) {
-          rotor_ctrl.rotateTo(val.as<const float>(),
-                              use_overlap.as<const bool>(),
-                              use_smooth_speed.as<const bool>());
-        }
-      }
+    // ----- ROTOR / ELEVATION -----
+    // -----------------------------
+    if (identifier == MSG_ID_ROTOR || identifier == MSG_ID_EL_ROTOR) {
+      receiveRotor(identifier == MSG_ID_ROTOR ? rotor_ctrl : elev_ctrl, msg + sep_idx + 1);
     }
 
     // ----- CALIBRATION -----
     // -----------------------
-    if (identifier == MSG_ID_CALIBRATION) {
-      // Deserialize JSON
-      StaticJsonDocument<100> doc;
-      DeserializationError err = deserializeJson(doc, msg + sep_idx + 1);
-
-      // Test wether deserialization succeeded
-      if (err) {
-        Serial.print("[Websocket] Error: JSON parse failed: ");
-        Serial.println(err.f_str());
-        return;
-      }
-
-      // \/\/ Unpack message \/\/
-      // Calibration
-      JsonVariant cal_u1 = doc["u1"];
-      JsonVariant cal_u2 = doc["u2"];
-      JsonVariant cal_a1 = doc["a1"];
-      JsonVariant cal_a2 = doc["a2"];
-      if (!cal_u1.isNull() && !cal_u2.isNull()
-          && !cal_a1.isNull() && !cal_a2.isNull()) {
-        rotor_ctrl.setCalibration(cal_u1.as<const float>(), cal_u2.as<const float>(),
-                                  cal_a1.as<const float>(), cal_a2.as<const float>());
-      }
-
-      // Angle offset
-      JsonVariant offset = doc["offset"];
-      if (!offset.isNull()) {
-        rotor_ctrl.setAngleOffset(offset.as<float>());
-      }
-
-      // Voltage divider
-      JsonVariant div_r1 = doc["r1"];
-      JsonVariant div_r2 = doc["r2"];
-      if (!div_r1.isNull() && !div_r2.isNull()) {
-        rotor_ctrl.setDivider(div_r1.as<float>(), div_r2.as<float>());
-      }
+    if (identifier == MSG_ID_CALIBRATION || identifier == MSG_ID_EL_CALIBRATION) {
+      receiveCalibration(identifier == MSG_ID_CALIBRATION ? rotor_ctrl : elev_ctrl, msg + sep_idx + 1);
     }
 
     // ----- SETTINGS -----
@@ -317,7 +317,8 @@ namespace RotorSocket {
         Rotctld::setConfig(rotctld_enabled.as<bool>(),
                            doc["rotctldPort"] | Rotctld::config.port,
                            doc["rotctldControl"] | Rotctld::config.allow_control,
-                           doc["rotctldParkAz"] | Rotctld::config.park_az);
+                           doc["rotctldParkAz"] | Rotctld::config.park_az,
+                           doc["rotctldParkEl"] | Rotctld::config.park_el);
         Rotctld::sendSettings();
       }
 
@@ -370,11 +371,56 @@ namespace RotorSocket {
       }
     }
 
+    // ----- SETTINGS: ELEVATION -----
+    // Same as above for the elevation rotor, keys with prefix 'el'
+    if (identifier == MSG_ID_SETTINGS) {
+      StaticJsonDocument<256> doc;
+      if (!deserializeJson(doc, msg + sep_idx + 1)) {
+        bool changed = false;
+        JsonVariant val = doc["elEnabled"];
+        if (!val.isNull()) {
+          elev_ctrl.setEnabled(val.as<const bool>());
+          changed = true;
+        }
+        val = doc["elAdcChannel"];
+        if (!val.isNull()) {
+          elev_ctrl.setADCChannel(val.as<const uint8_t>());
+          changed = true;
+        }
+        val = doc["elUsePWM"];
+        if (!val.isNull()) {
+          elev_ctrl.setUsePWM(val.as<const bool>());
+          changed = true;
+        }
+        val = doc["elPwmFreq"];
+        if (!val.isNull()) {
+          elev_ctrl.setPWMFreq(val.as<const uint32_t>());
+          changed = true;
+        }
+        val = doc["elReverseDelay"];
+        if (!val.isNull()) {
+          elev_ctrl.setReverseDelay(val.as<const uint32_t>());
+          changed = true;
+        }
+        val = doc["elMaxAngle"];
+        JsonVariant min_angle = doc["elMinAngle"];
+        if (!val.isNull() && !min_angle.isNull()) {
+          elev_ctrl.setRotationRange(min_angle.as<const int16_t>(), val.as<const int16_t>());
+          changed = true;
+        }
+        if (changed) {
+          // Distribute to clients, rotctld limits depend on the elevation range
+          Settings::sendRotorSettings();
+          elev_ctrl.messenger.sendLastRotation(true);
+        }
+      }
+    }
+
     // ----- PINS -----
     // ----------------
     if (identifier == MSG_ID_PINS) {
       // Deserialize JSON
-      StaticJsonDocument<192> doc;
+      StaticJsonDocument<256> doc;
       DeserializationError err = deserializeJson(doc, msg + sep_idx + 1);
 
       // Test wether deserialization succeeded

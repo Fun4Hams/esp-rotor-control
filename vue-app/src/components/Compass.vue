@@ -105,12 +105,12 @@
             v-for="fav in settingsStore.favorites.array"
             :key="fav.id"
             class="cmp-favorite-dot"
-            @click="sendTargetIfAllowed(fav.angle)"
-            @keydown.enter="sendTargetIfAllowed(fav.angle)"
-            @keyup.space="sendTargetIfAllowed(fav.angle)"
+            @click="sendFavoriteIfAllowed(fav)"
+            @keydown.enter="sendFavoriteIfAllowed(fav)"
+            @keyup.space="sendFavoriteIfAllowed(fav)"
             @keydown.space.prevent=""
           >
-            <title>{{ fav.name }}</title>
+            <title>{{ fav.name }}{{ typeof fav.elevation === 'number' && settingsStore.hasElevation ? ' (' + fav.angle + '° / ' + fav.elevation + '°)' : '' }}</title>
             <circle
               :cx="favoriteXCoordinate(fav.angle)"
               :cy="favoriteYCoordinate(fav.angle)"
@@ -486,7 +486,6 @@ watch(
 // Request auto rotation from mouse click in compass
 // -------------------------------------------------
 function requestAngle() {
-  console.log("AHA")
   if (!settingsStore.isLockedByElse && props.isInteractive && uiStore.ui.isMouseInCompass) {
     // Make request needle flicker
     const needle = document.getElementById('cmp-req-needle');
@@ -497,6 +496,19 @@ function requestAngle() {
 
     // Send target request
     umbrellaStore.sendTarget(uiStore.ui.requestAngle.toFixed(1));
+  }
+}
+
+// Favorite: azimuth and, with elevation rotor, its elevation if it has one
+function sendFavoriteIfAllowed(fav) {
+  sendTargetIfAllowed(fav.angle);
+  if (
+    !settingsStore.isLockedByElse &&
+    props.isInteractive &&
+    settingsStore.hasElevation &&
+    typeof fav.elevation === 'number'
+  ) {
+    umbrellaStore.sendElTarget(fav.elevation);
   }
 }
 
