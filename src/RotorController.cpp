@@ -168,6 +168,21 @@ namespace Rotor {
         }
     }
 
+    // => Set max. rotation angle in degrees
+    void RotorController::setMaxAngle(const uint16_t angle) {
+        bool success = rotor.setMaxAngle(angle);
+        if (verbose) {
+            Serial.print(success ? "[Rotor] Set max. rotation angle: " : "[Rotor] Max. rotation angle rejected: ");
+            Serial.print(angle);
+            Serial.println("°.");
+        }
+    }
+
+    // => Return wether an angle is a valid rotation target
+    bool RotorController::isValidTarget(const float angle) const {
+        return !isnan(angle) && angle >= 0.0f && angle <= (float) rotor.getMaxAngle();
+    }
+
     // => Set calibration, distribute new state to clients
     void RotorController::setCalibration(const float u1, const float u2,
                                          const float a1, const float a2) {
@@ -212,20 +227,29 @@ namespace Rotor {
     void RotorController::rotateTo(const float target_angle,
                                    const bool use_overlap,
                                    const bool use_smooth_speed) {
+        // Reject targets outside of the rotation range
+        if (!isValidTarget(target_angle)) {
+            Serial.print("[Rotor] Auto-rotation request denied. Target out of range (0 to ");
+            Serial.print(rotor.getMaxAngle());
+            Serial.println(").");
+            return;
+        }
+
         // Stop previous rotation
         stop();
 
         // Determine shortest direction to target
-        int overlap_border = auto_rot.max_angle - 360;
+        const float max_angle = rotor.getMaxAngle();
         float current_angle = rotor.getAngle();
         float distance = target_angle - current_angle;
-        
-        // Target angle is in overlap region (from 0° to overlapBorder)
-        // -> this means it's possible to reach it with +360°, too.
-        if (use_overlap && target_angle <= overlap_border) {
-            // If distance is less than -180° (absolute distance > 180) -> flip it.
-            if (distance < -180.0f) {
-                distance += 360.0f;
+
+        // Target angle can also be reached with +360° if that stays within the
+        // max. rotation angle (overlap region) -> choose the closer one.
+        if (use_overlap) {
+            for (float alt = target_angle + 360.0f; alt <= max_angle; alt += 360.0f) {
+                if (abs(alt - current_angle) < abs(distance)) {
+                    distance = alt - current_angle;
+                }
             }
         }
 

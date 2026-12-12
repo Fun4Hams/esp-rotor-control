@@ -317,6 +317,10 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendMsg(identifiers.settings, settingsStore.getReverseDelayMsg);
     }
 
+    function sendMaxAngle() {
+        sendMsg(identifiers.settings, settingsStore.getMaxAngleMsg);
+    }
+
     function sendUser(action, user) {
         authStore.users.error = '';
         sendMsg(identifiers.users, JSON.stringify({ action, ...user }));
@@ -338,6 +342,7 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendRotorSettings,
         sendPWMFreq,
         sendReverseDelay,
+        sendMaxAngle,
         sendPins,
         sendUser
     };

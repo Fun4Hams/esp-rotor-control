@@ -43,7 +43,11 @@ namespace Rotor {
         use_pwm = rot_prefs.getBool("usePWM", false);
         pwm_freq = rot_prefs.getUInt("pwmFreq", rot_pwm_freq);
         reverse_delay = rot_prefs.getUInt("revDelay", rot_reverse_delay);
+        max_angle = rot_prefs.getUShort("maxAngle", rot_max_angle);
         rot_prefs.end();
+        if (max_angle < rot_max_angle_min || max_angle > rot_max_angle_max) {
+            max_angle = rot_max_angle;
+        }
         if (reverse_delay > rot_reverse_delay_max) {
             reverse_delay = rot_reverse_delay;
         }
@@ -304,6 +308,17 @@ namespace Rotor {
         reverse_delay = delay_ms;
         rot_prefs.begin("rotPrefs", false);
         rot_prefs.putUInt("revDelay", delay_ms);
+        rot_prefs.end();
+        return true;
+    }
+
+    // => Set max. rotation angle in degrees and save setting
+    bool Rotation::setMaxAngle(const uint16_t angle) {
+        if (angle < rot_max_angle_min || angle > rot_max_angle_max) { return false; }
+        if (angle == max_angle) { return true; }
+        max_angle = angle;
+        rot_prefs.begin("rotPrefs", false);
+        rot_prefs.putUShort("maxAngle", angle);
         rot_prefs.end();
         return true;
     }

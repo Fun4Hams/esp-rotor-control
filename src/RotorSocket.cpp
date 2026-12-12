@@ -359,6 +359,14 @@ namespace RotorSocket {
         // Distribute to clients
         Settings::sendRotorSettings();
       }
+
+      // Max. rotation angle in degrees (360° + overlap)
+      val = doc["maxAngle"];
+      if (!val.isNull()) {
+        rotor_ctrl.setMaxAngle(val.as<const uint16_t>());
+        // Distribute to clients
+        Settings::sendRotorSettings();
+      }
     }
 
     // ----- PINS -----

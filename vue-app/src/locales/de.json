@@ -151,7 +151,7 @@
         "angle": "aktueller Winkel in Grad (retained)",
         "status": "online / offline (retained)",
         "cmd": "JSON-Befehl, z. B.",
-        "target": "auf Winkel in Grad drehen (0 bis 449)",
+        "target": "auf Winkel in Grad drehen (0 bis {max})",
         "rotate": "cw, ccw oder stop",
         "speed": "max. Geschwindigkeit in % (0 bis 100)",
         "stop": "beliebiger Inhalt stoppt den Rotor"
@@ -165,7 +165,7 @@
       "control": "Steuerung erlauben",
       "parkAz": "Park-Azimut (°)",
       "btnDscr": "rotctld-Einstellungen speichern und Server neu starten.",
-      "invalid": "Ungültige Eingabe: Port 1 bis 65535 (nicht der Port des Webservers), Park-Azimut 0 bis 449.",
+      "invalid": "Ungültige Eingabe: Port 1 bis 65535 (nicht der Port des Webservers), Park-Azimut 0 bis {max}.",
       "statusOff": "Aus",
       "statusNotListening": "Nicht aktiv",
       "statusClients": "Keine Clients | 1 Client | {n} Clients",
@@ -238,7 +238,7 @@
       "dscr": "Erlaubt im Controller-Tab die manuelle Steuerung des Rotors über die Pfeiltasten."
     },
     "overlap": {
-      "dscr": "Erlaube dem Rotor den Overlap-Bereich zwischen 360° und 450° für die automatische Rotation zu benutzen."
+      "dscr": "Erlaube dem Rotor den Overlap-Bereich zwischen 360° und {max}° für die automatische Rotation zu benutzen."
     },
     "smoothSpeed": {
       "title": "Sanftes Anfahren",
@@ -253,6 +253,12 @@
       "groupSSR": "AC-Motor mit Halbleiterrelais (SSR)",
       "groupInverter": "AC-Motor mit Umrichter / Chopper (IGBT, MOSFET)",
       "groupDC": "DC-Motor"
+    },
+    "maxAngle": {
+      "title": "Drehbereich",
+      "dscr": "Größter Winkel, auf den der Rotor drehen kann: 360° plus der Overlap-Bereich deines Rotors, z. B. 450° bei 90° Overlap oder 360° ohne Overlap. Begrenzt die Ziele aus der Weboberfläche, den Favoriten, MQTT und rotctld sowie den Overlap bei der automatischen Rotation. Gilt für alle Benutzer.",
+      "label": "Max. Drehwinkel in Grad ({min} – {max})",
+      "btnDscr": "Max. Drehwinkel bestätigen und anwenden."
     },
     "reverseDelay": {
       "title": "Umkehrverzögerung",
@@ -375,7 +381,7 @@
     "guided": {
       "step1": "Drehe den Rotor über das Original-Steuergerät auf eine Position zwischen 20° und 40°.",
       "step2": "Trage den genauen Winkel, möglichst exakt am Steuergerät abgelesen, bei Position 1 ein und drücke den Haken darunter.",
-      "step3": "Drehe den Rotor nun auf eine zweite Position zwischen 430° und 450°.",
+      "step3": "Drehe den Rotor nun auf eine zweite Position zwischen {min}° und {max}°.",
       "step4": "Trage den genauen Winkel diesmal bei Position 2 ein und drücke auf den Haken darunter.",
       "step5": "Danach drücke auf \"Bestätigen\".",
       "confirmPosBtnDscr": "Position {pos} bestätigen.",

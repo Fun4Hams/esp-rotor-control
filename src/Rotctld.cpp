@@ -17,7 +17,6 @@
 #define ROTCTLD_MAX_LINE_LENGTH 128
 #define ROTCTLD_DEFAULT_PORT 4533
 #define ROTCTLD_MIN_AZ 0.0f
-#define ROTCTLD_MAX_AZ 449.0f       // Same range as the web UI and MQTT
 #define ROTCTLD_ROT_MODEL 2         // Hamlib NET rotctl
 
 using namespace RotctlProtocol;
@@ -39,6 +38,11 @@ namespace Rotctld {
     };
 
     Client clients[ROTCTLD_MAX_CLIENTS];
+
+    // => Highest azimuth, the max. rotation angle set in the web UI
+    float maxAz() {
+        return (float) rotor_ctrl.getMaxAngle();
+    }
     int manual_owner = -1;          // Client that started a manual rotation (move), -1: none
     uint8_t client_count_prev = 0;
 
@@ -58,7 +62,9 @@ namespace Rotctld {
         if (config.port == 0) {
             config.port = ROTCTLD_DEFAULT_PORT;
         }
-        if (isnan(config.park_az) || config.park_az < ROTCTLD_MIN_AZ || config.park_az > ROTCTLD_MAX_AZ) {
+        // Rotor settings are not loaded yet -> check against the highest possible range,
+        // park() checks the current range.
+        if (isnan(config.park_az) || config.park_az < ROTCTLD_MIN_AZ || config.park_az > rot_max_angle_max) {
             config.park_az = 0.0f;
         }
         Serial.print("[rotctld] ");
@@ -91,8 +97,10 @@ namespace Rotctld {
             Serial.println("[rotctld] Error: Invalid port (0 or the web server's port).");
             return false;
         }
-        if (isnan(park_az) || park_az < ROTCTLD_MIN_AZ || park_az > ROTCTLD_MAX_AZ) {
-            Serial.println("[rotctld] Error: Park azimuth out of range (0 to 449).");
+        if (isnan(park_az) || park_az < ROTCTLD_MIN_AZ || park_az > maxAz()) {
+            Serial.print("[rotctld] Error: Park azimuth out of range (0 to ");
+            Serial.print(maxAz(), 0);
+            Serial.println(").");
             return false;
         }
         const bool needs_restart = enabled != config.enabled || port != config.port;
@@ -155,10 +163,10 @@ namespace Rotctld {
             if (az < 0.0f && az >= -180.0f) {
                 az += 360.0f;
             }
-            if (az < ROTCTLD_MIN_AZ || az > ROTCTLD_MAX_AZ + 0.5f) {
+            if (az < ROTCTLD_MIN_AZ || az > maxAz() + 0.5f) {
                 return RIG_ELIMIT;
             }
-            az = min(az, ROTCTLD_MAX_AZ);
+            az = min(az, maxAz());
 
             // Same target as the running auto rotation -> keep rotating, don't restart
             if (rotor_ctrl.is_auto_rotating &&
@@ -181,6 +189,10 @@ namespace Rotctld {
         int park() override {
             if (!config.allow_control) {
                 return RIG_EACCESS;
+            }
+            // Park azimuth may be outside of a since reduced rotation range
+            if (!rotor_ctrl.isValidTarget(config.park_az)) {
+                return RIG_ELIMIT;
             }
             manual_owner = -1;
             rotor_ctrl.rotateTo(config.park_az, true, true);
@@ -243,7 +255,7 @@ namespace Rotctld {
         }
 
         float minAz() override { return ROTCTLD_MIN_AZ; }
-        float maxAz() override { return ROTCTLD_MAX_AZ; }
+        float maxAz() override { return Rotctld::maxAz(); }
         int model() override { return ROTCTLD_ROT_MODEL; }
     };
 

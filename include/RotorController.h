@@ -16,7 +16,6 @@ namespace Rotor {
     private:
         // Auto rotation variables
         struct {
-            const int max_angle = 449;
             const uint8_t min_distance = 2;
             const float tolerance = 0.7f;
             uint8_t timeout_counter = 0;
@@ -100,6 +99,15 @@ namespace Rotor {
 
         // => Set reverse delay in ms (min. pause before changing direction)
         void setReverseDelay(const uint32_t delay_ms);
+
+        // => Set max. rotation angle in degrees (360° + overlap)
+        void setMaxAngle(const uint16_t angle);
+
+        // => Get max. rotation angle in degrees
+        uint16_t getMaxAngle() const { return rotor.getMaxAngle(); }
+
+        // => Return wether an angle is a valid rotation target (0° to max. rotation angle)
+        bool isValidTarget(const float angle) const;
 
         // => Set calibration parameters, distribute new state to clients
         void setCalibration(const float u1, const float u2,

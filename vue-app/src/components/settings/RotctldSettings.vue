@@ -46,13 +46,13 @@
           :class="{ 'red-outline': !isParkValid }"
           type="number"
           min="0"
-          max="449"
+          :max="s.maxAngle"
           step="any"
           v-model.number="form.parkAz"
         />
       </div>
 
-      <p class="small txt-dark" v-if="!isValid">{{ $t('settings.rotctld.invalid') }}</p>
+      <p class="small txt-dark" v-if="!isValid">{{ $t('settings.rotctld.invalid', { max: s.maxAngle }) }}</p>
 
       <ShakeOnToggle ref="shaker">
         <button
@@ -124,7 +124,7 @@ const isPortValid = computed(
   () => Number.isInteger(form.port) && form.port >= 1 && form.port <= 65535
 );
 const isParkValid = computed(
-  () => typeof form.parkAz === 'number' && form.parkAz >= 0 && form.parkAz <= 449
+  () => typeof form.parkAz === 'number' && form.parkAz >= 0 && form.parkAz <= s.maxAngle
 );
 const isValid = computed(() => isPortValid.value && isParkValid.value);
 

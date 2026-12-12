@@ -17,6 +17,10 @@ export const useSettingsStore = defineStore('settings', () => {
     const reverseDelayMin = 0;
     const reverseDelayMax = 30000;
 
+    // Allowed range of max. rotation angle in degrees, 360° + overlap (see globals.h)
+    const maxAngleMin = 360;
+    const maxAngleMax = 540;
+
     // Allowed I/O pins for each function, keep in sync with firmware (Pins.cpp)
     // ESP32-WROOM-32 (DevKit V4). Never used: 1, 3 (serial), 6 - 11 (flash),
     // 12 (flash voltage strapping), 36, 39 (spurious interrupts with WiFi).
@@ -113,6 +117,7 @@ export const useSettingsStore = defineStore('settings', () => {
         usePWM: false,
         pwmFreq: 1000,
         reverseDelay: 1000,
+        maxAngle: 450,
         md5: '--',
         bootMinutes: '1786',
         hostname: '',
@@ -203,6 +208,16 @@ export const useSettingsStore = defineStore('settings', () => {
     const getReverseDelayMsg = computed(() => {
         return JSON.stringify(settings, ['reverseDelay']);
     });
+
+    // Get max. rotation angle JSON message
+    const getMaxAngleMsg = computed(() => {
+        return JSON.stringify(settings, ['maxAngle']);
+    });
+
+    // Is max. rotation angle (in degrees) valid?
+    function isValidMaxAngle(angle) {
+        return Number.isInteger(angle) && angle >= maxAngleMin && angle <= maxAngleMax;
+    }
 
     // Is reverse delay (in ms) valid?
     function isValidReverseDelay(delay) {
@@ -435,6 +450,14 @@ export const useSettingsStore = defineStore('settings', () => {
         }
     }
 
+    // Set max. rotation angle in degrees
+    function setMaxAngle(angle) {
+        if (!isLockedByElse.value && isValidMaxAngle(angle)) {
+            settings.maxAngle = angle;
+            umbrellaStore.sendMaxAngle();
+        }
+    }
+
     // Set I/O pins, state is updated when controller responds
     function setPins(newPins) {
         const names = Object.keys(allowedPins);
@@ -465,6 +488,11 @@ export const useSettingsStore = defineStore('settings', () => {
         getReverseDelayMsg,
         isValidReverseDelay,
         setReverseDelay,
+        maxAngleMin,
+        maxAngleMax,
+        getMaxAngleMsg,
+        isValidMaxAngle,
+        setMaxAngle,
         calibration,
         defaultFirmwareUrl,
         dividerFactor,

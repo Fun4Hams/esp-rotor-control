@@ -3,6 +3,7 @@
         <h2 class="medium hide-m flex-self-start">{{ $t('settings.functions') }}</h2>
         <KeyboardShortcuts></KeyboardShortcuts>
         <UseOverlap></UseOverlap>
+        <MaxAngle v-if="authStore.isAdmin"></MaxAngle>
         <UseSmoothSpeed></UseSmoothSpeed>
         <ReverseDelay v-if="authStore.isAdmin"></ReverseDelay>
         <UsePWM v-if="authStore.isAdmin"></UsePWM>
@@ -14,6 +15,7 @@
 <script setup>
 import KeyboardShortcuts from '@/components/settings/KeyboardShortcuts.vue';
 import UseOverlap from '@/components/settings/UseOverlap.vue';
+import MaxAngle from '@/components/settings/MaxAngle.vue';
 import UseSmoothSpeed from '@/components/settings/UseSmoothSpeed.vue';
 import UsePWM from '@/components/settings/UsePWM.vue';
 import ReverseDelay from '@/components/settings/ReverseDelay.vue';

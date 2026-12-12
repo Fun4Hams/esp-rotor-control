@@ -13,7 +13,7 @@
 
     <template #content>
       <p class="txt-dark" style="">
-        {{ $t('settings.overlap.dscr') }}
+        {{ $t('settings.overlap.dscr', { max: settingsStore.settings.maxAngle }) }}
       </p>
     </template>
   </SettingCard>
@@ -23,5 +23,7 @@
 import SettingCard from '@/components/settings/SettingCard.vue';
 import ToggleSwitch from '@/components/ToggleSwitch.vue';
 import { useUIStore } from '@/stores/ui';
+import { useSettingsStore } from '@/stores/settings';
+const settingsStore = useSettingsStore();
 const uiStore = useUIStore();
 </script>

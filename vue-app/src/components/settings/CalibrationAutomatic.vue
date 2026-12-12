@@ -4,7 +4,7 @@
     <ol class="steps flex-vl gap" type="1">
       <li>{{ $t('calibration.guided.step1') }}</li>
       <li>{{ $t('calibration.guided.step2') }}</li>
-      <li>{{ $t('calibration.guided.step3') }}</li>
+      <li>{{ $t('calibration.guided.step3', { min: pos2Range[0], max: pos2Range[1] }) }}</li>
       <li>{{ $t('calibration.guided.step4') }}</li>
       <li>{{ $t('calibration.guided.step5') }}</li>
     </ol>
@@ -124,8 +124,10 @@ import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useUmbrellaStore } from '@/stores/umbrella';
 import { useRotorStore } from '@/stores/rotor';
+import { useSettingsStore } from '@/stores/settings';
 
 const { t } = useI18n();
+const settingsStore = useSettingsStore();
 const umbrellaStore = useUmbrellaStore();
 const rotorStore = useRotorStore();
 
@@ -183,7 +185,8 @@ const isNewPos1AngleWrong = computed(() => {
 // ----------
 
 const newPos2Angle = ref(null);
-const pos2Range = [420, 450];
+// Last 30° of the rotation range
+const pos2Range = computed(() => [settingsStore.settings.maxAngle - 30, settingsStore.settings.maxAngle]);
 
 // Test wether entered value on pos 2 input is not allowed
 const isNewPos2AngleWrong = computed(() => {
@@ -192,7 +195,7 @@ const isNewPos2AngleWrong = computed(() => {
     return false;
   } else if (
     testInputForNumber(newPos2Angle.value) &&
-    valueInRange(newPos2Angle.value, pos2Range)
+    valueInRange(newPos2Angle.value, pos2Range.value)
   ) {
     return false;
   } else {

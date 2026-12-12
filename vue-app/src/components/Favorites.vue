@@ -30,7 +30,7 @@
 
           <!-- Input Labels -->
           <label for="fav-name" class="small txt-dark">{{ $t('favorites.nameLabel') }}</label>
-          <label for="fav-angle" class="small txt-dark">{{ $t('commons.azimut') }} (0° - 450°)</label>
+          <label for="fav-angle" class="small txt-dark">{{ $t('commons.azimut') }} (0° - {{ maxAngle }}°)</label>
 
           <!-- Name -->
           <input
@@ -209,11 +209,11 @@ function toggleForm() {
 // Favorite parameters
 // -------------------
 const maxNameLength = 30;
-const maxAngle = 450;
+const maxAngle = computed(() => settingsStore.settings.maxAngle);
 
 // Used to add outline to input if value is not allowed
 const isAngleWrong = computed(() => {
-  if (newAngle.value > 450 || newAngle.value < 0) {
+  if (newAngle.value > maxAngle.value || newAngle.value < 0) {
     return true;
   } else {
     return false;
@@ -227,7 +227,7 @@ const isAngleWrong = computed(() => {
 function restrictAngleInput(event) {
   if (!/\d/.test(event.key)) {
     //event.preventDefault();
-  } else if (newAngle.value > maxAngle) {
+  } else if (newAngle.value > maxAngle.value) {
     event.preventDefault();
   }
 }
@@ -265,9 +265,9 @@ function addFavorite() {
     return false;
   }
 
-  // Angle should be between 0° and 450° and not have decimals
+  // Angle should be between 0° and the max. rotation angle and not have decimals
   const newAngleValue = Math.round(Number(newAngle.value));
-  if (newAngleValue < 0.0 || newAngleValue > maxAngle) {
+  if (newAngleValue < 0.0 || newAngleValue > maxAngle.value) {
     shakeForm();
     return false;
   }
