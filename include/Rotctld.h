@@ -12,11 +12,13 @@
 //
 // Supported commands (short and long form, also with the extended response
 // prefixes '+' or a separator character like ';'):
-//   P / \set_pos <az> <el>   Rotate to azimuth, elevation is ignored
-//   p / \get_pos             Current azimuth and elevation (always 0)
+//   P / \set_pos <az> <el>   Rotate to azimuth and elevation (elevation is
+//                            ignored if the elevation rotor is disabled)
+//   p / \get_pos             Current azimuth and elevation (0 without elevation rotor)
 //   S / \stop                Stop the rotor
-//   K / \park                Rotate to the park azimuth
+//   K / \park                Rotate to the park azimuth (and elevation)
 //   M / \move <dir> <speed>  Manual rotation: 8 / LEFT / CCW, 16 / RIGHT / CW,
+//                            2 / UP, 4 / DOWN and the combinations (elevation rotor),
 //                            speed 1 to 100 sets the max speed, -1 keeps it
 //   R / \reset <n>           Stops the rotor
 //   _ / \get_info            Model and firmware version
@@ -32,6 +34,7 @@ namespace Rotctld {
         uint16_t port = 4533;
         bool allow_control = true;  // false: only position and status queries
         float park_az = 0.0f;       // Azimuth for the park command
+        float park_el = 0.0f;       // Elevation for the park command (elevation rotor only)
     };
 
     extern Config config;
@@ -47,7 +50,7 @@ namespace Rotctld {
 
     // => Apply new config, save it and restart the server from the main loop.
     // Returns false if a value is invalid, nothing is changed then.
-    bool setConfig(bool enabled, uint16_t port, bool allow_control, float park_az);
+    bool setConfig(bool enabled, uint16_t port, bool allow_control, float park_az, float park_el);
 
     // => Number of connected clients
     uint8_t clientCount();

@@ -64,6 +64,25 @@
             @keyup.enter="addFavorite"
           />
 
+          <!-- Elevation, optional -->
+          <template v-if="settingsStore.hasElevation">
+            <label for="fav-elevation" class="small txt-dark fav-el-lbl">
+              {{ $t('commons.elevation') }} ({{ elMinAngle }}° - {{ elMaxAngle }}°, {{ $t('favorites.optional') }})
+            </label>
+            <input
+              id="fav-elevation-input"
+              class="input-std-resp fav-el-input"
+              :class="{ 'red-outline': isElevationWrong }"
+              type="Number"
+              name="fav-elevation"
+              :min="elMinAngle"
+              :max="elMaxAngle"
+              :placeholder="$t('commons.elevation')"
+              v-model="newElevation"
+              @keyup.enter="addFavorite"
+            />
+          </template>
+
           <!-- Cancel Button -->
           <button
             class="btn-std-resp bold no-wrap-ellip"
@@ -117,7 +136,7 @@
           :title="$t('favorites.sortByAngle')"
           tabindex="0"
         >
-          {{ $t('commons.azimut') }}
+          {{ $t('commons.azimut') }}<template v-if="settingsStore.hasElevation"> / El.</template>
         </span>
 
         <!-- Buttons -->
@@ -140,15 +159,15 @@
       <li v-for="(fav, index) in settingsStore.favorites.array" :key="fav" class="flex-csp">
         <span class="fav-index fav-head small">{{ fav.id }}</span>
         <span class="fav-name no-wrap-ellip">{{ fav.name }}</span>
-        <span class="fav-angle">{{ fav.angle }}°</span>
+        <span class="fav-angle">{{ fav.angle }}°<template v-if="settingsStore.hasElevation"> / {{ typeof fav.elevation === 'number' ? fav.elevation + '°' : '--' }}</template></span>
 
         <button
           class="fav-rot btn-std-resp flex-cc"
           :title="$t('favorites.moveToBtn')"
           :disabled="settingsStore.isLockedByElse"
-          @click="requestAngle(fav.angle)"
+          @click="requestAngle(fav.angle, fav.elevation)"
         >
-          <Icon v-if="rotorStore.rotor.rotation" icon="fa-solid fa-pause" class="small-icon" />
+          <Icon v-if="isAnyRotating" icon="fa-solid fa-pause" class="small-icon" />
           <Icon v-else  icon="fa-solid fa-play" class="small-icon" />
         </button>
 
@@ -184,6 +203,7 @@ const rotorStore = useRotorStore();
 // V-Models
 const newName = ref('');
 const newAngle = ref('');
+const newElevation = ref('');
 const angleInput = ref(null);
 
 // Toggle between card description and 'add new favorite form'
@@ -196,6 +216,7 @@ function toggleForm() {
     // When form leaves -> clear inputs, loose focus
     newName.value = '';
     newAngle.value = '';
+    newElevation.value = '';
     nameInput.value.blur();
     isFormOpen.value = false;
   } else {
@@ -211,6 +232,27 @@ function toggleForm() {
 const maxNameLength = 30;
 const minAngle = computed(() => settingsStore.settings.minAngle);
 const maxAngle = computed(() => settingsStore.settings.maxAngle);
+
+const elMinAngle = computed(() => settingsStore.settings.elMinAngle);
+const elMaxAngle = computed(() => settingsStore.settings.elMaxAngle);
+
+// Elevation is optional: empty is fine
+function isElevationEmpty() {
+  return newElevation.value === '' || newElevation.value === null;
+}
+
+const isElevationWrong = computed(() => {
+  if (isElevationEmpty()) {
+    return false;
+  }
+  const el = Number(newElevation.value);
+  return Number.isNaN(el) || el < elMinAngle.value || el > elMaxAngle.value;
+});
+
+// Is any rotor rotating?
+const isAnyRotating = computed(
+  () => rotorStore.rotor.rotation !== 0 || (settingsStore.hasElevation && rotorStore.elRotor.rotation !== 0)
+);
 
 // Used to add outline to input if value is not allowed
 const isAngleWrong = computed(() => {
@@ -279,8 +321,18 @@ function addFavorite() {
     newNameValue = newNameValue.substring(0, maxNameLength);
   }
 
+  // Elevation is optional, rounded to one decimal
+  let newElevationValue = null;
+  if (settingsStore.hasElevation && !isElevationEmpty()) {
+    if (isElevationWrong.value) {
+      shakeForm();
+      return false;
+    }
+    newElevationValue = Math.round(Number(newElevation.value) * 10) / 10;
+  }
+
   // Add favorite
-  if (settingsStore.addFavorite(newNameValue, newAngleValue)) {
+  if (settingsStore.addFavorite(newNameValue, newAngleValue, newElevationValue)) {
     toggleForm();
     return true;
   } else {
@@ -299,16 +351,24 @@ function resetFavorites() {
 
 // Rotate to favorite / stop rotation
 // ----------------------------------
-function requestAngle(angle) {
+function requestAngle(angle, elevation) {
   // Rotor is locked
   if (settingsStore.isLockedByElse) {
     return;
   }
 
   // Action 1: Stop roation
-  if (rotorStore.rotor.rotation) {
+  if (isAnyRotating.value) {
     umbrellaStore.sendRotation(0);
+    if (settingsStore.hasElevation) {
+      umbrellaStore.sendElRotation(0);
+    }
     return;
+  }
+
+  // Elevation, if the favorite has one
+  if (settingsStore.hasElevation && typeof elevation === 'number') {
+    umbrellaStore.sendElTarget(elevation);
   }
 
   // Action 2: Rotate to angle
@@ -336,7 +396,7 @@ function requestAngle(angle) {
 /* Add-Favorite Dialog */
 #fav-form {
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto;
   grid-template-columns: 1fr 1fr;
   justify-items: stretch;
   align-items: stretch;
@@ -346,6 +406,11 @@ function requestAngle(angle) {
   input {
     margin-top: 0.3em;
     margin-bottom: 1em;
+  }
+
+  .fav-el-lbl,
+  .fav-el-input {
+    grid-column: 1 / span 2;
   }
 }
 

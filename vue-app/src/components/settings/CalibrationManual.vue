@@ -3,13 +3,13 @@
 
     <i18n-t keypath="calibration.manual.dscr" tag="p" scope="global">
       <template #comparison>
-        <span class="no-wrap">{{ $t('commons.azimut') }} Pos. 1 &lt; Pos. 2</span>
+        <span class="no-wrap">{{ axisLabel }} Pos. 1 &lt; Pos. 2</span>
       </template>
     </i18n-t>
 
     <ShakeOnToggle class="man-cal-inputs border-box" ref="manForm">
       <span></span>
-      <label for="azimuth-1" class="small txt-dark">{{ $t('commons.azimut') }} in °</label>
+      <label for="azimuth-1" class="small txt-dark">{{ axisLabel }} in °</label>
       <label for="adc-1" class="small txt-dark">{{ $t('calibration.voltage.adc') }} in V</label>
 
       <!-- Position 1 -->
@@ -20,7 +20,7 @@
         :class="{ 'red-outline': isNewPos1AngleWrong }"
         type="number"
         name="azimuth-1"
-        :placeholder="$t('commons.azimut')"
+        :placeholder="axisLabel"
         v-model="newPos1Angle"
       />
 
@@ -36,7 +36,7 @@
 
       <!-- Position 2 -->
       <span></span>
-      <label for="azimuth-2" class="small txt-dark">{{ $t('commons.azimut') }} in °</label>
+      <label for="azimuth-2" class="small txt-dark">{{ axisLabel }} in °</label>
       <label for="adc-2" class="small txt-dark">{{ $t('commons.voltage') }} in V</label>
 
       <span>Pos.&nbsp;2</span>
@@ -45,7 +45,7 @@
         :class="{ 'red-outline': isNewPos2AngleWrong }"
         type="number"
         name="azimuth-2"
-        :placeholder="$t('commons.azimut')"
+        :placeholder="axisLabel"
         v-model="newPos2Angle"
       />
 
@@ -82,6 +82,12 @@ const umbrellaStore = useUmbrellaStore();
 
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
+
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+const axisLabel = computed(() => t(props.axis === 'el' ? 'commons.elevation' : 'commons.azimut'));
 
 // Utilitiy functions
 // ------------------
@@ -169,7 +175,8 @@ function confirmManualCal() {
       Number(newPos1Angle.value.toFixed(4)),
       Number(newPos1Adc.value.toFixed(4)),
       Number(newPos2Angle.value.toFixed(4)),
-      Number(newPos2Adc.value.toFixed(4))
+      Number(newPos2Adc.value.toFixed(4)),
+      props.axis
     );
   } else {
     shakeForm();

@@ -16,7 +16,7 @@
         </div>
         <div class="border-box flex-csp gap-one flex-grow voltage-box" :title="$t('calibration.voltage.adcDscr')">
           <span class="small txt-dark">{{ $t('calibration.voltage.adc') }}</span>
-          <span class="large monospace no-wrap">{{ rotorStore.rotor.adc_v.toFixed(4) }}&nbsp;V</span>
+          <span class="large monospace no-wrap">{{ rotor.adc_v.toFixed(4) }}&nbsp;V</span>
         </div>
       </div>
     </template>
@@ -31,7 +31,12 @@ import { useSettingsStore } from '@/stores/settings';
 const rotorStore = useRotorStore();
 const settingsStore = useSettingsStore();
 
-const rotorVolts = computed(() => rotorStore.rotor.adc_v * settingsStore.dividerFactor);
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+const rotor = computed(() => rotorStore.rotorOf(props.axis));
+const rotorVolts = computed(() => rotor.value.adc_v * settingsStore.dividerFactorOf(props.axis));
 </script>
 
 <style lang="scss" scoped>

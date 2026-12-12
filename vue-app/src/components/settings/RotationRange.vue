@@ -1,28 +1,28 @@
 <template>
-  <SettingCard :title="$t('settings.rotationRange.title')">
+  <SettingCard :title="axisTitle('settings.rotationRange.title')">
     <template #icon>
       <Icon icon="fa-solid fa-rotate-right"></Icon>
     </template>
 
     <template #content>
       <p class="txt-dark">
-        {{ $t('settings.rotationRange.dscr') }}
+        {{ $t(props.axis === 'el' ? 'settings.rotationRange.elDscr' : 'settings.rotationRange.dscr') }}
       </p>
 
       <div class="range-inputs border-box">
         <label for="min-angle" class="small txt-dark">
           {{
             $t('settings.rotationRange.minLabel', {
-              min: settingsStore.minAngleMin,
-              max: settingsStore.minAngleMax
+              min: limits.minMin,
+              max: limits.minMax
             })
           }}
         </label>
         <label for="max-angle" class="small txt-dark">
           {{
             $t('settings.rotationRange.maxLabel', {
-              min: settingsStore.maxAngleMin,
-              max: settingsStore.maxAngleMax
+              min: limits.maxMin,
+              max: limits.maxMax
             })
           }}
         </label>
@@ -35,8 +35,8 @@
           :class="{ 'red-outline': !isNewMinValid }"
           type="number"
           step="1"
-          :min="settingsStore.minAngleMin"
-          :max="settingsStore.minAngleMax"
+          :min="limits.minMin"
+          :max="limits.minMax"
           :disabled="settingsStore.isLockedByElse"
           @keyup.enter="apply()"
         />
@@ -47,8 +47,8 @@
           :class="{ 'red-outline': !isNewMaxValid }"
           type="number"
           step="1"
-          :min="settingsStore.maxAngleMin"
-          :max="settingsStore.maxAngleMax"
+          :min="limits.maxMin"
+          :max="limits.maxMax"
           :disabled="settingsStore.isLockedByElse"
           @keyup.enter="apply()"
         />
@@ -68,26 +68,42 @@
 <script setup>
 import SettingCard from '@/components/settings/SettingCard.vue';
 import { ref, computed, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/settings';
 const settingsStore = useSettingsStore();
 
-const newMin = ref(settingsStore.settings.minAngle);
-const newMax = ref(settingsStore.settings.maxAngle);
-const isNewMinValid = computed(() => settingsStore.isValidMinAngle(newMin.value));
-const isNewMaxValid = computed(() => settingsStore.isValidMaxAngle(newMax.value));
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+// Title names the axis once there is an elevation rotor
+const { t } = useI18n();
+function axisTitle(key) {
+  if (!settingsStore.hasElevation) {
+    return t(key);
+  }
+  return t(key) + ' (' + t(props.axis === 'el' ? 'commons.elevation' : 'commons.azimut') + ')';
+}
+
+const limits = computed(() => settingsStore.angleLimits(props.axis));
+const storedMin = computed(() => settingsStore.axisSetting(props.axis, 'minAngle'));
+const storedMax = computed(() => settingsStore.axisSetting(props.axis, 'maxAngle'));
+
+const newMin = ref(storedMin.value);
+const newMax = ref(storedMax.value);
+const isNewMinValid = computed(() => settingsStore.isValidMinAngle(newMin.value, props.axis));
+const isNewMaxValid = computed(() => settingsStore.isValidMaxAngle(newMax.value, props.axis));
 const hasChanged = computed(
-  () =>
-    newMin.value !== settingsStore.settings.minAngle ||
-    newMax.value !== settingsStore.settings.maxAngle
+  () => newMin.value !== storedMin.value || newMax.value !== storedMax.value
 );
 
 function apply() {
-  settingsStore.setRotationRange(newMin.value, newMax.value);
+  settingsStore.setRotationRange(newMin.value, newMax.value, props.axis);
 }
 
 // Follow the range set on the controller
 watch(
-  () => [settingsStore.settings.minAngle, settingsStore.settings.maxAngle],
+  () => [storedMin.value, storedMax.value],
   ([min, max]) => {
     newMin.value = min;
     newMax.value = max;

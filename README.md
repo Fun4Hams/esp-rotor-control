@@ -18,6 +18,7 @@
 - Use overlap area to optimize rotation path.
 - Configurable rotation range: start -180° to 0°, end 360° to 540°, default 0° to 450° (e.g. -10° to 370° for a 380° rotor calibrated to the middle).
 - Support for a mini display (SSD1306).
+- Optional second rotor for the elevation (see [Elevation Rotor](#elevation-rotor)), disabled and hidden by default.
 
 ### User Interface
 ![Screenshot of the RotorContrl user interface](assets/controller-rot.png)
@@ -35,6 +36,7 @@
   + [Open UI](#open-ui)
 * [Calibration](#calibration)
   + [Voltage Divider](#voltage-divider)
+* [Elevation Rotor](#elevation-rotor)
 * [Users & Roles](#users--roles)
 * [Reverse Proxy](#reverse-proxy)
 * [MQTT](#mqtt)
@@ -73,6 +75,10 @@ The project uses the following pin configuration. The pins can be changed in the
 | Ext. control Mini-DIN Pin 4 | Voltage divider $V_\mathrm{in}$ | Positional voltage:<br> Control unit outputs 0 to 4.5 V. |
 | Ext. control Mini-DIN Pin 5 | GND  | Ground |
 | Ext. control Mini-DIN Pin 6 | N/C  | - |
+| Elevation down | ESP Pin 16 | Optional elevation rotor, only used if enabled |
+| Elevation up | ESP Pin 17 | Optional elevation rotor, only used if enabled |
+| Elevation speed | none | Optional, DAC pin. Both DAC pins are used by default, GPIO 25 becomes free when CW is moved to another pin |
+| ADS1115 A1/C1 | Voltage divider $V_\mathrm{out}$ | Elevation position voltage (A1 to A3 selectable), must not exceed 3.3 V |
 
 > [!CAUTION]
 > Directly connecting Mini-DIN Pin 4 from the control unit's external control socket to any GPIO pin on the ESP32 or to an ADS1115 channel without a voltage divider will cause damage to these components!
@@ -146,6 +152,13 @@ The rotor's position voltage is fed to the ADS1115 through a voltage divider: `R
 `Settings > Calibration > Positional Voltage` shows both the voltage at the ADC input and the voltage at the rotor connector, calculated as `U_rotor = U_adc * (R1 + R2) / R2`.
 Enter your resistor values under `Settings > Calibration > Voltage Divider` (default: R1 = 100 kΩ, R2 = 35 kΩ). They only affect the displayed rotor voltage, not the calibration.
 
+## Elevation Rotor
+A second rotor for the elevation can be added, e.g. a Yaesu G-550 or the elevation part of a G-5500. It is disabled by default: while it is off, no elevation control, setting, calibration or pin is shown, and its GPIO pins and ADC input are not touched.
+
+Enable it under `Settings > Features > Elevation Rotor` and choose the ADS1115 input of its position voltage (default A1, A0 is the azimuth). Its pins (default GPIO 16 down, GPIO 17 up, both active low like the azimuth outputs) are set under `Settings > System > I/O Pins`. The elevation speed can be controlled by PWM on the up/down outputs, or by a voltage on a DAC pin if one is free (GPIO 25, after moving the azimuth CW output to another pin).
+
+The elevation rotor has its own rotation range (default 0° to 90°, start -90° to 0°, end 45° to 180° for rotors that flip over), reverse delay, PWM setting and frequency, calibration and voltage divider (`Settings > Calibration > Elevation`). Smooth acceleration applies to both rotors. The main page shows an elevation gauge with up/down buttons (or Page Up / Page Down), a target input and, with a speed output, a speed slider. Favorites can store an elevation, too.
+
 ## Users & Roles
 Several users can log in to the UI, each with one role:
 
@@ -197,7 +210,13 @@ RotorControl can publish its state to an MQTT broker and be controlled through i
 | `<base>/set/target` | in | angle in degrees within the rotation range (default 0 to 450) |
 | `<base>/set/rotate` | in | `cw`, `ccw` or `stop` |
 | `<base>/set/speed` | in | max speed in %, 0 to 100 |
-| `<base>/set/stop` | in | any payload stops the rotor |
+| `<base>/set/stop` | in | any payload stops the rotor (both rotors) |
+| `<base>/elevation` | out, retained | elevation in degrees, only with elevation rotor |
+| `<base>/set/elevation` | in | elevation in degrees within the elevation range |
+| `<base>/set/elrotate` | in | `up`, `down` or `stop` |
+| `<base>/set/elspeed` | in | max elevation speed in %, 0 to 100 |
+
+With the elevation rotor enabled, `<base>/state` also contains `elEnabled`, `elevation`, `elRotation`, `elDirection` (`down`/`stop`/`up`), `elAutoRotating`, `elTarget`, `elSpeed`, `elCurrentSpeed`, `elAngularSpeed`, `elAdcVolts` and `elRotorVolts`, and `<base>/cmd` accepts `{"elevation": 30}`, `{"elRotation": 1}` and `{"elSpeed": 50}`.
 
 State is published on change (angle ≥ 0.5°, rotation, target or speed) at most 4 times per second, and at least every 30 s. A manual rotation (`cw`/`ccw`) started via MQTT is stopped when the broker connection is lost. The UI lock and the UI user roles do not apply to MQTT commands: anyone who can publish to the command topics can control the rotor, so restrict them with the broker's own access control.
 
@@ -208,15 +227,15 @@ RotorControl can act as a Hamlib `rotctld` server, so programs that talk to rotc
 
 | Command | Long form | Function |
 |---|---|---|
-| `P az el` | `\set_pos` | Rotate to an azimuth within the rotation range (default 0 to 450; -180 to 0 is mapped to 180 to 360 if it is below the range), elevation is ignored. Uses the overlap region and smooth speed like the UI. |
-| `p` | `\get_pos` | Current azimuth, elevation is always 0 |
+| `P az el` | `\set_pos` | Rotate to an azimuth within the rotation range (default 0 to 450; -180 to 0 is mapped to 180 to 360 if it is below the range) and, with elevation rotor, to the elevation (otherwise it is ignored). Uses the overlap region and smooth speed like the UI. |
+| `p` | `\get_pos` | Current azimuth and elevation (0 without elevation rotor) |
 | `S` | `\stop` | Stop the rotor (also allowed without control permission) |
-| `K` | `\park` | Rotate to the park azimuth |
-| `M dir speed` | `\move` | Manual rotation: `8`/`LEFT`/`CCW` or `16`/`RIGHT`/`CW`. Speed 1 to 100 sets the max speed, -1 keeps it. |
+| `K` | `\park` | Rotate to the park azimuth (and park elevation) |
+| `M dir speed` | `\move` | Manual rotation: `8`/`LEFT`/`CCW` or `16`/`RIGHT`/`CW`, with elevation rotor also `2`/`UP`, `4`/`DOWN` and the combinations (`UP_LEFT`, ...). Speed 1 to 100 sets the max speed, -1 keeps it. |
 | `R n` | `\reset` | Stops the rotor |
 | `_` | `\get_info` | Model and firmware version |
-| `s` | `\get_status` | Status flags (`MOVING MOVING_AZ MOVING_LEFT`/`MOVING_RIGHT`) |
-| | `\dump_state` | Protocol version 1 and limits (`min_az` / `max_az` = rotation range, default 0 / 450, `rot_type=Az`) |
+| `s` | `\get_status` | Status flags (`MOVING MOVING_AZ MOVING_LEFT`/`MOVING_RIGHT`, `MOVING_EL MOVING_UP`/`MOVING_DOWN`) |
+| | `\dump_state` | Protocol version 1 and limits (`min_az` / `max_az` = rotation range, default 0 / 450, `rot_type=Az`; with elevation rotor `min_el` / `max_el` = elevation range and `rot_type=AzEl`) |
 | `q` | | Close the connection |
 
 The extended response protocol (`+p`, `;p`, ...) is supported. A manual rotation started with `M` is stopped when its client disconnects. Like MQTT, rotctld has no login and the UI lock does not apply: anyone who can reach the port can control the rotor, so keep it in your local network or VPN.

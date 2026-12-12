@@ -50,9 +50,26 @@
           step="any"
           v-model.number="form.parkAz"
         />
+
+        <template v-if="settingsStore.hasElevation">
+          <label for="rotctld-park-el">{{ $t('settings.rotctld.parkEl') }}</label>
+          <input
+            id="rotctld-park-el"
+            class="input-std-resp"
+            :class="{ 'red-outline': !isParkElValid }"
+            type="number"
+            :min="s.elMinAngle"
+            :max="s.elMaxAngle"
+            step="any"
+            v-model.number="form.parkEl"
+          />
+        </template>
       </div>
 
-      <p class="small txt-dark" v-if="!isValid">{{ $t('settings.rotctld.invalid', { min: s.minAngle, max: s.maxAngle }) }}</p>
+      <p class="small txt-dark" v-if="!isValid">
+        {{ $t('settings.rotctld.invalid', { min: s.minAngle, max: s.maxAngle }) }}
+        <template v-if="settingsStore.hasElevation">{{ $t('settings.rotctld.invalidEl', { min: s.elMinAngle, max: s.elMaxAngle }) }}</template>
+      </p>
 
       <ShakeOnToggle ref="shaker">
         <button
@@ -69,6 +86,7 @@
         <summary>{{ $t('settings.rotctld.usageTitle') }}</summary>
         <p class="monospace wrd-break">rotctl -m 2 -r {{ address }}</p>
         <p>{{ $t('settings.rotctld.usage') }}</p>
+        <p>{{ $t(settingsStore.hasElevation ? 'settings.rotctld.usageEl' : 'settings.rotctld.usageNoEl') }}</p>
       </details>
     </template>
   </SettingCard>
@@ -94,7 +112,8 @@ const form = reactive({
   enabled: false,
   port: 4533,
   control: true,
-  parkAz: 0
+  parkAz: 0,
+  parkEl: 0
 });
 
 function sync() {
@@ -102,10 +121,11 @@ function sync() {
   form.port = s.rotctldPort;
   form.control = s.rotctldControl;
   form.parkAz = s.rotctldParkAz;
+  form.parkEl = s.rotctldParkEl;
 }
 
 sync();
-watch(() => [s.rotctldEnabled, s.rotctldPort, s.rotctldControl, s.rotctldParkAz], sync);
+watch(() => [s.rotctldEnabled, s.rotctldPort, s.rotctldControl, s.rotctldParkAz, s.rotctldParkEl], sync);
 
 const address = computed(() => (s.hostname || 'rotor') + ':' + s.rotctldPort);
 
@@ -126,14 +146,21 @@ const isPortValid = computed(
 const isParkValid = computed(
   () => typeof form.parkAz === 'number' && form.parkAz >= s.minAngle && form.parkAz <= s.maxAngle
 );
-const isValid = computed(() => isPortValid.value && isParkValid.value);
+// Park elevation only matters with elevation rotor
+const isParkElValid = computed(
+  () =>
+    !settingsStore.hasElevation ||
+    (typeof form.parkEl === 'number' && form.parkEl >= s.elMinAngle && form.parkEl <= s.elMaxAngle)
+);
+const isValid = computed(() => isPortValid.value && isParkValid.value && isParkElValid.value);
 
 const hasChanged = computed(
   () =>
     form.enabled !== s.rotctldEnabled ||
     form.port !== s.rotctldPort ||
     form.control !== s.rotctldControl ||
-    form.parkAz !== s.rotctldParkAz
+    form.parkAz !== s.rotctldParkAz ||
+    form.parkEl !== s.rotctldParkEl
 );
 
 function save() {
@@ -145,7 +172,8 @@ function save() {
     rotctldEnabled: form.enabled,
     rotctldPort: form.port,
     rotctldControl: form.control,
-    rotctldParkAz: form.parkAz
+    rotctldParkAz: form.parkAz,
+    rotctldParkEl: typeof form.parkEl === 'number' ? form.parkEl : s.rotctldParkEl
   });
 }
 </script>

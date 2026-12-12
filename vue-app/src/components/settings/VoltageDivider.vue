@@ -6,7 +6,7 @@
 
     <template #action>
       <span class="monospace no-wrap" :title="$t('calibration.divider.factor')"
-        >&times;&nbsp;{{ settingsStore.dividerFactor.toFixed(4) }}</span
+        >&times;&nbsp;{{ settingsStore.dividerFactorOf(props.axis).toFixed(4) }}</span
       >
     </template>
 
@@ -27,7 +27,7 @@
           step="any"
           id="divider-r1"
           name="divider-r1"
-          :placeholder="(settingsStore.calibration.r1 / 1000).toString()"
+          :placeholder="(cal.r1 / 1000).toString()"
           v-model="newR1"
         />
         <input
@@ -38,7 +38,7 @@
           step="any"
           id="divider-r2"
           name="divider-r2"
-          :placeholder="(settingsStore.calibration.r2 / 1000).toString()"
+          :placeholder="(cal.r2 / 1000).toString()"
           v-model="newR2"
         />
         <button
@@ -63,6 +63,12 @@ import { useSettingsStore } from '@/stores/settings';
 const umbrellaStore = useUmbrellaStore();
 const settingsStore = useSettingsStore();
 
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+const cal = computed(() => settingsStore.calibrationOf(props.axis));
+
 // V-Models, values in kOhm, empty means "keep current value"
 const newR1 = ref(null);
 const newR2 = ref(null);
@@ -85,9 +91,9 @@ function confirmDivider() {
     dividerForm.value.shake();
     return;
   }
-  const r1 = isEmpty(newR1.value) ? settingsStore.calibration.r1 : Math.round(newR1.value * 1000);
-  const r2 = isEmpty(newR2.value) ? settingsStore.calibration.r2 : Math.round(newR2.value * 1000);
-  umbrellaStore.sendDivider(r1, r2);
+  const r1 = isEmpty(newR1.value) ? cal.value.r1 : Math.round(newR1.value * 1000);
+  const r2 = isEmpty(newR2.value) ? cal.value.r2 : Math.round(newR2.value * 1000);
+  umbrellaStore.sendDivider(r1, r2, props.axis);
   newR1.value = null;
   newR2.value = null;
 }

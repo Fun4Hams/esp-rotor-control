@@ -16,7 +16,7 @@ namespace Rotor {
     private:
         // Auto rotation variables
         struct {
-            const uint8_t min_distance = 2;
+            uint8_t min_distance = 2;
             const float tolerance = 0.7f;
             uint8_t timeout_counter = 0;
             const unsigned long timeout = 4000;
@@ -71,11 +71,23 @@ namespace Rotor {
             bool use_smooth_speed = true;
         } settings;
 
+        // Axis configuration
+        const AxisConfig& cfg;
+
         // Messenger and rotor instances
         Messenger messenger;
         Rotation rotor;
 
-        RotorController() {};
+        explicit RotorController(const AxisConfig& config) : cfg(config), rotor(config) {};
+
+        // => Is the axis in use? The azimuth rotor always is.
+        bool isEnabled() const { return rotor.isEnabled(); }
+
+        // => Enable / disable an optional axis, stops it before disabling
+        void setEnabled(const bool enable);
+
+        // => Set ADS1115 input of the position voltage (optional axes only)
+        void setADCChannel(const uint8_t channel);
 
         // => Initialisation, to be called from setup()
         bool init();
@@ -100,7 +112,7 @@ namespace Rotor {
         // => Set reverse delay in ms (min. pause before changing direction)
         void setReverseDelay(const uint32_t delay_ms);
 
-        // => Set rotation range in degrees (min. -180° to 0°, max. 360° to 540°)
+        // => Set rotation range in degrees (limits see AxisConfig)
         void setRotationRange(const int16_t min, const int16_t max);
 
         // => Get rotation range in degrees
@@ -139,6 +151,7 @@ namespace Rotor {
     };
 }
 
-extern Rotor::RotorController rotor_ctrl;
+extern Rotor::RotorController rotor_ctrl;     // Azimuth
+extern Rotor::RotorController elev_ctrl;      // Elevation, optional
 
 #endif //ROTORCONTROLLER_H

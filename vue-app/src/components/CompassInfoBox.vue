@@ -8,6 +8,10 @@
         <span class="small txt-dark">{{ $t('compass.targetPosition') }}</span>
         <span class="label-value large bold monospace">{{ target }}</span>
       </div>
+      <div v-if="settingsStore.hasElevation" class="flex-vc gap-half">
+        <span class="small txt-dark">{{ $t('commons.elevation') }}</span>
+        <span class="label-value large bold monospace">{{ rotorStore.elAngle1D }}°</span>
+      </div>
       <div class="flex-vc gap-half">
         <span class="small txt-dark">{{ $t('compass.time') }}</span>
         <span
@@ -32,7 +36,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRotorStore } from '@/stores/rotor';
+import { useSettingsStore } from '@/stores/settings';
 const rotorStore = useRotorStore();
+const settingsStore = useSettingsStore();
 
 // Target position, null replaced with dashes
 // ------------------------------------------

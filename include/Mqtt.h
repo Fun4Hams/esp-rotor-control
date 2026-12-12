@@ -13,13 +13,19 @@
 //   <base>/status        "online" / "offline" (retained, last will)
 //   <base>/state         JSON with the full rotor state (retained)
 //   <base>/angle         Current angle in degrees (retained)
+//   <base>/elevation     Current elevation in degrees (retained, only if the elevation rotor is enabled)
 //   <base>/cmd           JSON command, same format as the web UI's ROTOR message:
 //                        {"rotation": -1|0|1, "speed": 0..100,
 //                         "target": deg, "useOverlap": bool, "useSmoothSpeed": bool}
+//                        plus for the elevation rotor:
+//                        {"elevation": deg, "elRotation": -1|0|1, "elSpeed": 0..100}
 //   <base>/set/target    Rotate to angle in degrees
 //   <base>/set/rotate    "cw", "ccw" or "stop"
 //   <base>/set/speed     Max speed 0..100 %
-//   <base>/set/stop      Any payload stops the rotor
+//   <base>/set/elevation Rotate elevation rotor to angle in degrees
+//   <base>/set/elrotate  "up", "down" or "stop"
+//   <base>/set/elspeed   Max elevation speed 0..100 %
+//   <base>/set/stop      Any payload stops both rotors
 namespace Mqtt {
     struct Config {
         bool enabled = false;

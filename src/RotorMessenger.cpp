@@ -23,7 +23,7 @@ namespace Rotor {
     void Messenger::setLastRotationMsg(const bool with_angle) {
         if (rotor_ptr != NULL) {
             // Buffers
-            msg_buffer = MSG_ID_ROTOR;
+            msg_buffer = rotor_ptr->cfg.msg_rotor;
             msg_buffer += "|";
             StaticJsonDocument<100> doc;
 
@@ -66,7 +66,7 @@ namespace Rotor {
 
     // => Send max speed
     void Messenger::sendSpeed() {
-        msg_buffer = MSG_ID_ROTOR;
+        msg_buffer = rotor_ptr->cfg.msg_rotor;
         msg_buffer += "|";
         StaticJsonDocument<16> doc;
         doc["speed"] = rotor_ptr->max_speed;
@@ -76,7 +76,7 @@ namespace Rotor {
 
     // => Send current calibration parameters
     void Messenger::sendCalibration() {
-        msg_buffer = MSG_ID_CALIBRATION;
+        msg_buffer = rotor_ptr->cfg.msg_calibration;
         msg_buffer += "|";
         StaticJsonDocument<192> doc;
         doc["a1"] = round(rotor_ptr->rotor.calibration.a1 * 10000.0) / 10000.0;
@@ -93,7 +93,7 @@ namespace Rotor {
 
     // => Send auto rotation target
     void Messenger::sendTarget() {
-        msg_buffer = MSG_ID_ROTOR;
+        msg_buffer = rotor_ptr->cfg.msg_rotor;
         msg_buffer += "|";
         StaticJsonDocument<32> doc;
         doc["target"] = round(rotor_ptr->auto_rotation_target * 100.0) / 100.0;

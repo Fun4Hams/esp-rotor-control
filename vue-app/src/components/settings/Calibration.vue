@@ -5,7 +5,7 @@
     </template>
 
     <template #action>
-      <span class="monospace large">{{rotorStore.rotor.angle.toFixed(1)}}°</span>
+      <span class="monospace large">{{rotorStore.rotorOf(props.axis).angle.toFixed(1)}}°</span>
     </template>
 
     <template #content>
@@ -38,12 +38,12 @@
           <CardToggleContentTransition :toggle="isManualTabActive" style="width: 100%">
             <!-- Automatic Calibration-->
             <template #childA>
-              <CalibrationAutomatic ref="automaticCalibration"></CalibrationAutomatic>
+              <CalibrationAutomatic ref="automaticCalibration" :axis="props.axis"></CalibrationAutomatic>
             </template>
 
             <!-- Manual Calibration -->
             <template #childB>
-              <CalibrationManual ref="manualCalibration"></CalibrationManual>
+              <CalibrationManual ref="manualCalibration" :axis="props.axis"></CalibrationManual>
             </template>
           </CardToggleContentTransition>
         </div>
@@ -62,6 +62,10 @@ import { useRotorStore } from '@/stores/rotor';
 import { ref } from 'vue';
 
 const rotorStore = useRotorStore();
+
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
 
 // Toggle between manual- and auto calibration tabs
 // ------------------------------------------------

@@ -16,7 +16,8 @@
     "file": "Datei",
     "size": "Größe",
     "voltage": "Spannung",
-    "toggleDscr": "Bereich '{title}' ein-/ausklappen."
+    "toggleDscr": "Bereich '{title}' ein-/ausklappen.",
+    "elevation": "Elevation"
   },
   "header": {
     "no": "Keine",
@@ -91,7 +92,8 @@
     "moveToBtn": "Favoriten anfahren.",
     "deleteBtn": "Favoriten löschen.",
     "deleteAll": "Alle Favoriten löschen.",
-    "removeAlert": "Alle Favoriten löschen?"
+    "removeAlert": "Alle Favoriten löschen?",
+    "optional": "optional"
   },
   "settings": {
     "system": "System",
@@ -154,7 +156,11 @@
         "target": "auf Winkel in Grad drehen ({min} bis {max})",
         "rotate": "cw, ccw oder stop",
         "speed": "max. Geschwindigkeit in % (0 bis 100)",
-        "stop": "beliebiger Inhalt stoppt den Rotor"
+        "stop": "beliebiger Inhalt stoppt den Rotor (beide Rotoren)",
+        "elevation": "aktuelle Elevation in Grad (retained)",
+        "elTarget": "auf Elevation in Grad drehen ({elMin} bis {elMax})",
+        "elRotate": "up, down oder stop",
+        "elSpeed": "max. Elevationsgeschwindigkeit in % (0 bis 100)"
       }
     },
     "rotctld": {
@@ -170,7 +176,11 @@
       "statusNotListening": "Nicht aktiv",
       "statusClients": "Keine Clients | 1 Client | {n} Clients",
       "usageTitle": "Verwendung",
-      "usage": "Unterstützte Befehle: P (set_pos), p (get_pos), S (stop), K (park), M (move), R (reset), _ (get_info), s (get_status), \\dump_state und q (quit), auch mit dem Präfix '+' für erweiterte Antworten. Die Elevation wird ignoriert und als 0 gemeldet. Ohne 'Steuerung erlauben' können nur Position und Status gelesen werden, Stopp funktioniert weiterhin. Eine manuelle Drehung (M) wird gestoppt, wenn ihr Client die Verbindung trennt. rotctld hat keine Anmeldung: Wer den Port erreicht, kann den Rotor steuern."
+      "usage": "Unterstützte Befehle: P (set_pos), p (get_pos), S (stop), K (park), M (move), R (reset), _ (get_info), s (get_status), \\dump_state und q (quit), auch mit dem Präfix '+' für erweiterte Antworten. Ohne 'Steuerung erlauben' können nur Position und Status gelesen werden, Stopp funktioniert weiterhin. Eine manuelle Drehung (M) wird gestoppt, wenn ihr Client die Verbindung trennt. rotctld hat keine Anmeldung: Wer den Port erreicht, kann den Rotor steuern.",
+      "parkEl": "Park-Elevation (°)",
+      "invalidEl": "Park-Elevation {min} bis {max}.",
+      "usageEl": "Mit Elevationsrotor setzen P und K auch die Elevation, p meldet sie, M akzeptiert UP (2), DOWN (4) und die Kombinationen, und \\dump_state meldet rot_type=AzEl mit dem Elevationsbereich.",
+      "usageNoEl": "Ohne Elevationsrotor wird die Elevation ignoriert und als 0 gemeldet."
     },
     "firmware": {
       "title": "Firmware Version",
@@ -235,7 +245,7 @@
     },
     "keyboard": {
       "title": "Tastatursteuerung",
-      "dscr": "Erlaubt im Controller-Tab die manuelle Steuerung des Rotors über die Pfeiltasten."
+      "dscr": "Erlaubt im Controller-Tab die manuelle Steuerung des Rotors über die Pfeiltasten. Mit Elevationsrotor bewegen Bild auf / Bild ab ihn hoch / runter."
     },
     "overlap": {
       "dscr": "Erlaube dem Rotor die Overlap-Bereiche unter 0° und über 360° (Drehbereich {min}° bis {max}°) für die automatische Rotation zu benutzen."
@@ -252,14 +262,16 @@
       "freqBtnDscr": "PWM-Frequenz bestätigen und anwenden.",
       "groupSSR": "AC-Motor mit Halbleiterrelais (SSR)",
       "groupInverter": "AC-Motor mit Umrichter / Chopper (IGBT, MOSFET)",
-      "groupDC": "DC-Motor"
+      "groupDC": "DC-Motor",
+      "elDscr": "Steuert die Geschwindigkeit der Elevation per Pulsweitenmodulation (PWM) der Ausgänge hoch/runter. Wenn aktiviert, wird ein Geschwindigkeitsausgang (DAC) der Elevation abgeschaltet. Gilt für alle Benutzer."
     },
     "rotationRange": {
       "title": "Drehbereich",
       "dscr": "Kleinster und größter Winkel, auf den der Rotor drehen kann, so wie kalibriert. Alles unter 0° und über 360° ist Overlap. Z. B. 0° bis 450° für einen Rotor mit 90° Overlap am Ende oder -10° bis 370° für einen Rotor mit 380° Drehbereich, der auf die Mitte kalibriert ist. Begrenzt die Ziele aus der Weboberfläche, den Favoriten, MQTT und rotctld sowie den Overlap bei der automatischen Rotation. Gilt für alle Benutzer.",
       "minLabel": "Anfang in Grad ({min} – {max})",
       "maxLabel": "Ende in Grad ({min} – {max})",
-      "btnDscr": "Drehbereich bestätigen und anwenden."
+      "btnDscr": "Drehbereich bestätigen und anwenden.",
+      "elDscr": "Niedrigste und höchste Elevation, auf die der Rotor drehen kann, wie kalibriert, z.B. 0° bis 90°, oder 0° bis 180° für einen Rotor, der überkopf drehen kann. Begrenzt Ziele aus der Weboberfläche, Favoriten, MQTT und rotctld. Gilt für alle Benutzer."
     },
     "reverseDelay": {
       "title": "Umkehrverzögerung",
@@ -287,7 +299,11 @@
         "boot": "BOOT-Taster, beim Einschalten nicht drücken",
         "strapping": "Strapping-Pin",
         "inputOnly": "nur Eingang, externer Pull-up nötig"
-      }
+      },
+      "elDown": "Elevation runter",
+      "elUp": "Elevation hoch",
+      "elSpeed": "Elevation Geschwindigkeit (DAC)",
+      "none": "keiner (nur PWM)"
     },
     "screen": {
       "title": "Bildschirm",
@@ -351,7 +367,17 @@
       "allOk": "Alles OK",
       "problem": "Problem",
       "adcMissing": "Ohne A/D-Wandler kann die Rotorposition nicht gelesen werden.",
-      "checkBus": "Verkabelung des I²C-Busses prüfen (SDA GPIO {sda}, SCL GPIO {scl})."
+      "checkBus": "Verkabelung des I²C-Busses prüfen (SDA GPIO {sda}, SCL GPIO {scl}).",
+      "adcInputs": "ADS1115-Eingänge: A0 Azimut, A{el} Elevation."
+    },
+    "elevation": {
+      "title": "Elevationsrotor",
+      "dscr": "Aktiviert einen zweiten Rotor für die Elevation. Solange er aus ist, sind alle Bedienelemente und Einstellungen der Elevation ausgeblendet und seine GPIO-Pins und sein ADC-Eingang werden nicht benutzt. Kalibrierung unter Kalibrierung > Elevation, Pins unter System > I/O-Pins.",
+      "adcChannel": "ADS1115-Eingang der Elevationsspannung",
+      "pins": "Runter: GPIO {down}, hoch: GPIO {up}.",
+      "speedDAC": "Geschwindigkeitsspannung an GPIO {pin} (DAC).",
+      "speedPWM": "Kein Geschwindigkeitsausgang: Die Geschwindigkeit lässt sich nur per PWM an den Ausgängen hoch/runter steuern.",
+      "confirmEnable": "Elevationsrotor aktivieren?\n\nSeine Ausgänge (Standard GPIO 16 runter, GPIO 17 hoch) werden aktiv. Vorher I/O-Pins und Verdrahtung prüfen."
     }
   },
   "calibration": {
@@ -395,7 +421,7 @@
     "manual": {
       "dscr": "Hier können die Kalibrations-Parameter manuell eingegeben werden. Dabei muss {comparison} gelten. Die Spannung darf von Position 1 zu Position 2 steigen oder fallen, ein invertiert angeschlossenes Potentiometer wird also unterstützt. Die Parameter werden auf 4 Dezimalstellen gerundet.",
       "btnDscr": "Kalibrations-Parameter bestätigen und anwenden.",
-      "errorAngle": "Position 2 Azimuth darf nicht kleiner oder gleich Position 1 Azimuth sein.",
+      "errorAngle": "Der Winkel von Position 2 muss größer sein als der Winkel von Position 1.",
       "errorVoltage": "Die Spannungen von Position 1 und Position 2 dürfen nicht gleich sein."
     }
   },
@@ -415,5 +441,14 @@
   "auth": {
     "viewOnly": "Angemeldet als {user} mit Nur-Lesen-Zugriff. Für die Rotorsteuerung wird die Rolle Drehen benötigt, bitte einen Admin fragen.",
     "logoutDscr": "Angemeldet als {user} ({role}). Klicken zum Abmelden oder Benutzer wechseln."
+  },
+  "elevation": {
+    "title": "Elevation",
+    "downDscr": "Elevationsrotor nach unten bewegen.",
+    "upDscr": "Elevationsrotor nach oben bewegen.",
+    "stopDscr": "Elevationsrotor stoppen.",
+    "gotoPlaceholder": "Elevation ({min}° – {max}°)",
+    "gotoDscr": "Auf diese Elevation drehen.",
+    "speedDscr": "Geschwindigkeit des Elevationsrotors."
   }
 }

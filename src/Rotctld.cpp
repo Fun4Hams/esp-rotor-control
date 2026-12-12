@@ -45,7 +45,18 @@ namespace Rotctld {
     float maxAz() {
         return (float) rotor_ctrl.getMaxAngle();
     }
+    // => Elevation limits, 0 to 90 without elevation rotor (any elevation accepted)
+    bool hasElevation() {
+        return elev_ctrl.isEnabled();
+    }
+    float minEl() {
+        return hasElevation() ? (float) elev_ctrl.getMinAngle() : 0.0f;
+    }
+    float maxEl() {
+        return hasElevation() ? (float) elev_ctrl.getMaxAngle() : 90.0f;
+    }
     int manual_owner = -1;          // Client that started a manual rotation (move), -1: none
+    int el_manual_owner = -1;       // Same for the elevation rotor
     uint8_t client_count_prev = 0;
 
     // ******
@@ -59,6 +70,7 @@ namespace Rotctld {
             config.port = rotctld_prefs.getUShort("port", ROTCTLD_DEFAULT_PORT);
             config.allow_control = rotctld_prefs.getBool("control", true);
             config.park_az = rotctld_prefs.getFloat("parkAz", 0.0f);
+            config.park_el = rotctld_prefs.getFloat("parkEl", 0.0f);
             rotctld_prefs.end();
         }
         if (config.port == 0) {
@@ -68,6 +80,9 @@ namespace Rotctld {
         // park() checks the current range.
         if (isnan(config.park_az) || config.park_az < rot_min_angle_min || config.park_az > rot_max_angle_max) {
             config.park_az = 0.0f;
+        }
+        if (isnan(config.park_el) || config.park_el < el_min_angle_min || config.park_el > el_max_angle_max) {
+            config.park_el = 0.0f;
         }
         Serial.print("[rotctld] ");
         if (config.enabled) {
@@ -89,12 +104,13 @@ namespace Rotctld {
         rotctld_prefs.putUShort("port", config.port);
         rotctld_prefs.putBool("control", config.allow_control);
         rotctld_prefs.putFloat("parkAz", config.park_az);
+        rotctld_prefs.putFloat("parkEl", config.park_el);
         rotctld_prefs.end();
         return true;
     }
 
     // => Apply new config, save it and restart server
-    bool setConfig(bool enabled, uint16_t port, bool allow_control, float park_az) {
+    bool setConfig(bool enabled, uint16_t port, bool allow_control, float park_az, float park_el) {
         if (port == 0 || port == rotor_server.config.port) {
             Serial.println("[rotctld] Error: Invalid port (0 or the web server's port).");
             return false;
@@ -107,11 +123,21 @@ namespace Rotctld {
             Serial.println(").");
             return false;
         }
+        // Park elevation is only checked against the range of an enabled elevation rotor
+        if (isnan(park_el) || (hasElevation() && (park_el < minEl() || park_el > maxEl()))) {
+            Serial.print("[rotctld] Error: Park elevation out of range (");
+            Serial.print(minEl(), 0);
+            Serial.print(" to ");
+            Serial.print(maxEl(), 0);
+            Serial.println(").");
+            return false;
+        }
         const bool needs_restart = enabled != config.enabled || port != config.port;
         config.enabled = enabled;
         config.port = port;
         config.allow_control = allow_control;
         config.park_az = park_az;
+        config.park_el = park_el;
         if (needs_restart) {
             restart_pending = true;
         }
@@ -134,11 +160,12 @@ namespace Rotctld {
         String msg = MSG_ID_SETTINGS;
         msg += "|";
 
-        StaticJsonDocument<192> doc;
+        StaticJsonDocument<256> doc;
         doc["rotctldEnabled"] = config.enabled;
         doc["rotctldPort"] = config.port;
         doc["rotctldControl"] = config.allow_control;
         doc["rotctldParkAz"] = config.park_az;
+        doc["rotctldParkEl"] = config.park_el;
         doc["rotctldClients"] = clientCount();
         doc["rotctldListening"] = listening;
 
@@ -159,6 +186,19 @@ namespace Rotctld {
             return rotor_ctrl.rotor.last_angle;
         }
 
+        float getElevation() override {
+            return hasElevation() ? elev_ctrl.rotor.last_angle : 0.0f;
+        }
+
+        // => Rotate elevation rotor to target, keep a running rotation to (nearly) the same target
+        void rotateElevation(float el) {
+            if (elev_ctrl.is_auto_rotating && fabs(elev_ctrl.auto_rotation_target - el) < 0.5f) {
+                return;
+            }
+            el_manual_owner = -1;
+            elev_ctrl.rotateTo(el, false, true);
+        }
+
         int setPosition(float az, float el) override {
             if (!config.allow_control) {
                 return RIG_EACCESS;
@@ -173,22 +213,36 @@ namespace Rotctld {
             }
             az = constrain(az, minAz(), maxAz());
 
+            // Elevation, checked before anything is moved
+            if (hasElevation()) {
+                if (el < minEl() - 0.5f || el > maxEl() + 0.5f) {
+                    return RIG_ELIMIT;
+                }
+                el = constrain(el, minEl(), maxEl());
+            }
+
             // Same target as the running auto rotation (also ±360°) -> keep rotating, don't restart
+            bool same_az = false;
             if (rotor_ctrl.is_auto_rotating) {
                 const float diff = fmod(fabs(rotor_ctrl.auto_rotation_target - az), 360.0f);
-                if (diff < 1.0f || diff > 359.0f) {
-                    return RIG_OK;
-                }
+                same_az = diff < 1.0f || diff > 359.0f;
             }
-            manual_owner = -1;
-            rotor_ctrl.rotateTo(az, true, true);
+            if (!same_az) {
+                manual_owner = -1;
+                rotor_ctrl.rotateTo(az, true, true);
+            }
+            if (hasElevation()) {
+                rotateElevation(el);
+            }
             return RIG_OK;
         }
 
         int stop() override {
             // Stopping is always allowed, also in read-only mode
             manual_owner = -1;
+            el_manual_owner = -1;
             rotor_ctrl.stop();
+            elev_ctrl.stop();
             return RIG_OK;
         }
 
@@ -196,46 +250,69 @@ namespace Rotctld {
             if (!config.allow_control) {
                 return RIG_EACCESS;
             }
-            // Park azimuth may be outside of a since reduced rotation range
-            if (!rotor_ctrl.isValidTarget(config.park_az)) {
+            // Park position may be outside of a since reduced rotation range
+            if (!rotor_ctrl.isValidTarget(config.park_az) ||
+                (hasElevation() && !elev_ctrl.isValidTarget(config.park_el))) {
                 return RIG_ELIMIT;
             }
             manual_owner = -1;
             rotor_ctrl.rotateTo(config.park_az, true, true);
+            if (hasElevation()) {
+                rotateElevation(config.park_el);
+            }
             return RIG_OK;
+        }
+
+        // => Start a manual rotation of one axis: dir 0 CCW / DOWN, 1 CW / UP
+        void startManual(Rotor::RotorController &ctrl, uint8_t dir, int &owner) {
+            // Auto rotation or other direction running -> stop first
+            if (ctrl.is_rotating && (ctrl.is_auto_rotating || ctrl.direction != dir)) {
+                ctrl.stop();
+            }
+            ctrl.startRotation(dir);
+            owner = ctrl.is_rotating ? client_index : -1;
         }
 
         int move(int direction, int speed) override {
             if (!config.allow_control) {
                 return RIG_EACCESS;
             }
-            uint8_t dir;
+            int az_dir = -1;    // 0 CCW, 1 CW
+            int el_dir = -1;    // 0 DOWN, 1 UP
             switch (direction) {
-                case ROT_MOVE_LEFT:
-                case ROT_MOVE_UP_LEFT:
-                case ROT_MOVE_DOWN_LEFT:
-                    dir = 0;    // CCW
-                    break;
-                case ROT_MOVE_RIGHT:
-                case ROT_MOVE_UP_RIGHT:
-                case ROT_MOVE_DOWN_RIGHT:
-                    dir = 1;    // CW
-                    break;
+                case ROT_MOVE_LEFT:       az_dir = 0; break;
+                case ROT_MOVE_RIGHT:      az_dir = 1; break;
+                case ROT_MOVE_UP:         el_dir = 1; break;
+                case ROT_MOVE_DOWN:       el_dir = 0; break;
+                case ROT_MOVE_UP_LEFT:    az_dir = 0; el_dir = 1; break;
+                case ROT_MOVE_UP_RIGHT:   az_dir = 1; el_dir = 1; break;
+                case ROT_MOVE_DOWN_LEFT:  az_dir = 0; el_dir = 0; break;
+                case ROT_MOVE_DOWN_RIGHT: az_dir = 1; el_dir = 0; break;
                 default:
+                    return RIG_EINVAL;
+            }
+            // Without elevation rotor, the elevation part is ignored
+            if (!hasElevation()) {
+                if (az_dir < 0) {
                     return RIG_EINVAL;  // Elevation only, not available
+                }
+                el_dir = -1;
             }
             if (speed != ROT_SPEED_NOCHANGE && speed != 0 && (speed < 1 || speed > 100)) {
                 return RIG_EINVAL;
             }
-            if (speed >= 1 && speed != rotor_ctrl.max_speed) {
-                rotor_ctrl.setMaxSpeed((uint8_t) speed);
+            if (az_dir >= 0) {
+                if (speed >= 1 && speed != rotor_ctrl.max_speed) {
+                    rotor_ctrl.setMaxSpeed((uint8_t) speed);
+                }
+                startManual(rotor_ctrl, (uint8_t) az_dir, manual_owner);
             }
-            // Auto rotation or other direction running -> stop first
-            if (rotor_ctrl.is_rotating && (rotor_ctrl.is_auto_rotating || rotor_ctrl.direction != dir)) {
-                rotor_ctrl.stop();
+            if (el_dir >= 0) {
+                if (speed >= 1 && speed != elev_ctrl.max_speed) {
+                    elev_ctrl.setMaxSpeed((uint8_t) speed);
+                }
+                startManual(elev_ctrl, (uint8_t) el_dir, el_manual_owner);
             }
-            rotor_ctrl.startRotation(dir);
-            manual_owner = rotor_ctrl.is_rotating ? client_index : -1;
             return RIG_OK;
         }
 
@@ -247,11 +324,16 @@ namespace Rotctld {
         }
 
         unsigned getStatus() override {
-            if (!rotor_ctrl.is_rotating) {
-                return 0;
+            unsigned status = 0;
+            if (rotor_ctrl.is_rotating) {
+                status |= ROT_STATUS_MOVING | ROT_STATUS_MOVING_AZ |
+                          (rotor_ctrl.direction ? ROT_STATUS_MOVING_RIGHT : ROT_STATUS_MOVING_LEFT);
             }
-            return ROT_STATUS_MOVING | ROT_STATUS_MOVING_AZ |
-                   (rotor_ctrl.direction ? ROT_STATUS_MOVING_RIGHT : ROT_STATUS_MOVING_LEFT);
+            if (hasElevation() && elev_ctrl.is_rotating) {
+                status |= ROT_STATUS_MOVING | ROT_STATUS_MOVING_EL |
+                          (elev_ctrl.direction ? ROT_STATUS_MOVING_UP : ROT_STATUS_MOVING_DOWN);
+            }
+            return status;
         }
 
         std::string getInfo() override {
@@ -262,6 +344,9 @@ namespace Rotctld {
 
         float minAz() override { return Rotctld::minAz(); }
         float maxAz() override { return Rotctld::maxAz(); }
+        bool hasElevation() override { return Rotctld::hasElevation(); }
+        float minEl() override { return Rotctld::minEl(); }
+        float maxEl() override { return Rotctld::maxEl(); }
         int model() override { return ROTCTLD_ROT_MODEL; }
     };
 
@@ -285,6 +370,13 @@ namespace Rotctld {
             if (rotor_ctrl.is_rotating && !rotor_ctrl.is_auto_rotating) {
                 Serial.println("[rotctld] Client disconnected during manual rotation, stopping rotor.");
                 rotor_ctrl.stop();
+            }
+        }
+        if (el_manual_owner == i) {
+            el_manual_owner = -1;
+            if (elev_ctrl.is_rotating && !elev_ctrl.is_auto_rotating) {
+                Serial.println("[rotctld] Client disconnected during manual rotation, stopping elevation rotor.");
+                elev_ctrl.stop();
             }
         }
         Serial.print("[rotctld] Client ");
@@ -433,6 +525,9 @@ namespace Rotctld {
         // Manual rotation was stopped by someone else
         if (manual_owner >= 0 && !rotor_ctrl.is_rotating) {
             manual_owner = -1;
+        }
+        if (el_manual_owner >= 0 && !elev_ctrl.is_rotating) {
+            el_manual_owner = -1;
         }
 
         // Client count changed -> tell web clients

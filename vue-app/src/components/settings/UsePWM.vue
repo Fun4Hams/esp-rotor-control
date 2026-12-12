@@ -1,23 +1,23 @@
 <template>
-  <SettingCard :title="$t('settings.pwm.title')">
+  <SettingCard :title="axisTitle('settings.pwm.title')">
     <template #icon>
       <Icon icon="fa-solid fa-wave-square"></Icon>
     </template>
 
     <template #action>
       <ToggleSwitch
-        :toggle="settingsStore.settings.usePWM"
+        :toggle="usePWM"
         :disabled="settingsStore.isLockedByElse"
-        @toggle="settingsStore.togglePWM()"
+        @toggle="settingsStore.togglePWM(props.axis)"
       ></ToggleSwitch>
     </template>
 
     <template #content>
       <p class="txt-dark">
-        {{ $t('settings.pwm.dscr') }}
+        {{ $t(props.axis === 'el' ? 'settings.pwm.elDscr' : 'settings.pwm.dscr') }}
       </p>
 
-      <div v-if="settingsStore.settings.usePWM" class="flex-vst gap-half border-box">
+      <div v-if="usePWM" class="flex-vst gap-half border-box">
         <p class="txt-dark">{{ $t('settings.pwm.freqDscr') }}</p>
 
         <!-- Presets -->
@@ -28,8 +28,8 @@
               v-for="freq in group.freqs"
               :key="freq"
               class="btn-std-resp"
-              :disabled="settingsStore.isLockedByElse || freq === settingsStore.settings.pwmFreq"
-              @click="settingsStore.setPWMFreq(freq)"
+              :disabled="settingsStore.isLockedByElse || freq === pwmFreq"
+              @click="settingsStore.setPWMFreq(freq, props.axis)"
             >
               {{ freq < 1000 ? `${freq} Hz` : `${freq / 1000} kHz` }}
             </button>
@@ -37,7 +37,7 @@
         </div>
 
         <!-- Custom frequency -->
-        <label for="pwm-freq" class="small txt-dark">
+        <label :for="'pwm-freq-' + props.axis" class="small txt-dark">
           {{
             $t('settings.pwm.freqLabel', {
               min: settingsStore.pwmFreqMin,
@@ -48,7 +48,7 @@
         <div class="custom-freq">
           <input
             v-model.number="newFreq"
-            id="pwm-freq"
+            :id="'pwm-freq-' + props.axis"
             class="input-std-resp"
             :class="{ 'red-outline': !isNewFreqValid }"
             type="number"
@@ -56,7 +56,7 @@
             :min="settingsStore.pwmFreqMin"
             :max="settingsStore.pwmFreqMax"
             :disabled="settingsStore.isLockedByElse"
-            @keyup.enter="settingsStore.setPWMFreq(newFreq)"
+            @keyup.enter="settingsStore.setPWMFreq(newFreq, props.axis)"
           />
           <button
             class="btn-std-resp bold"
@@ -64,9 +64,9 @@
             :disabled="
               settingsStore.isLockedByElse ||
               !isNewFreqValid ||
-              newFreq === settingsStore.settings.pwmFreq
+              newFreq === pwmFreq
             "
-            @click="settingsStore.setPWMFreq(newFreq)"
+            @click="settingsStore.setPWMFreq(newFreq, props.axis)"
           >
             <Icon icon="fa-solid fa-check"></Icon>&nbsp;{{ $t('commons.accept') }}
           </button>
@@ -80,8 +80,25 @@
 import SettingCard from '@/components/settings/SettingCard.vue';
 import ToggleSwitch from '@/components/ToggleSwitch.vue';
 import { ref, computed, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/settings';
 const settingsStore = useSettingsStore();
+
+const props = defineProps({
+  axis: { type: String, default: 'az' }   // 'az' or 'el'
+});
+
+// Title names the axis once there is an elevation rotor
+const { t } = useI18n();
+function axisTitle(key) {
+  if (!settingsStore.hasElevation) {
+    return t(key);
+  }
+  return t(key) + ' (' + t(props.axis === 'el' ? 'commons.elevation' : 'commons.azimut') + ')';
+}
+
+const usePWM = computed(() => settingsStore.axisSetting(props.axis, 'usePWM'));
+const pwmFreq = computed(() => settingsStore.axisSetting(props.axis, 'pwmFreq'));
 
 // Typical PWM frequencies in Hz
 const presets = [
@@ -91,11 +108,11 @@ const presets = [
 ];
 
 // Custom frequency, follows the frequency set on the controller
-const newFreq = ref(settingsStore.settings.pwmFreq);
+const newFreq = ref(pwmFreq.value);
 const isNewFreqValid = computed(() => settingsStore.isValidPWMFreq(newFreq.value));
 
 watch(
-  () => settingsStore.settings.pwmFreq,
+  () => pwmFreq.value,
   (freq) => {
     newFreq.value = freq;
   }
