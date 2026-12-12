@@ -337,8 +337,12 @@ namespace Mqtt {
 
     // => Rotate to target angle, uses the UI defaults for overlap and smooth speed
     void commandTarget(float angle, bool use_overlap = true, bool use_smooth_speed = true) {
-        if (isnan(angle) || angle < 0.0f || angle > 449.0f) {
-            Serial.println("[MQTT] Error: Target out of range (0 to 449).");
+        if (!rotor_ctrl.isValidTarget(angle)) {
+            Serial.print("[MQTT] Error: Target out of range (");
+            Serial.print(rotor_ctrl.getMinAngle());
+            Serial.print(" to ");
+            Serial.print(rotor_ctrl.getMaxAngle());
+            Serial.println(").");
             return;
         }
         manual_rotation_by_mqtt = false;

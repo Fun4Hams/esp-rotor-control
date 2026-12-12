@@ -6,6 +6,8 @@
 #include <Preferences.h>
 #include <mutex>
 
+#include <globals.h>
+
 
 namespace Rotor {
 
@@ -37,6 +39,10 @@ namespace Rotor {
         int8_t last_dir = -1;           // Direction of the last rotation, -1: none since boot
         unsigned long stop_ms = 0;      // millis() when the last rotation was stopped
         int8_t pending_dir = -1;        // Direction waiting for the reverse delay to pass, -1: none
+
+        // Rotation range in degrees, below 0° and above 360° is overlap
+        int16_t min_angle = rot_min_angle;
+        int16_t max_angle = rot_max_angle;
 
         // => Return wether starting in given direction must wait for the reverse delay, pins_mutex must be locked
         bool mustWaitForReverse(const int8_t dir) const;
@@ -143,6 +149,14 @@ namespace Rotor {
 
         // => Get reverse delay in ms
         uint32_t getReverseDelay() const { return reverse_delay; }
+
+        // => Set rotation range in degrees and save setting.
+        // Returns false if an angle is out of its allowed range.
+        bool setRotationRange(const int16_t min, const int16_t max);
+
+        // => Get rotation range in degrees
+        int16_t getMinAngle() const { return min_angle; }
+        int16_t getMaxAngle() const { return max_angle; }
 
         // => Return wether a started rotation is waiting for the reverse delay to pass
         bool isReversePending() const { return pending_dir >= 0; }

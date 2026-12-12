@@ -31,6 +31,14 @@ const uint32_t rot_pwm_freq_min = 5;    // Lowest allowed PWM frequency in Hz
 const uint32_t rot_pwm_freq_max = 20000;    // Highest allowed PWM frequency in Hz
 const uint32_t rot_reverse_delay = 1000;      // Default min. pause in ms before reversing direction, can be changed in UI
 const uint32_t rot_reverse_delay_max = 30000; // Highest allowed reverse delay in ms
+// Rotation range in degrees, can be changed in UI. Everything below 0° and above 360° is overlap.
+// E.g. a rotor with 380° physical range, calibrated to the middle: -10° to 370°.
+const int16_t rot_min_angle = 0;            // Default min. rotation angle (start of the range)
+const int16_t rot_min_angle_min = -180;     // Lowest allowed min. rotation angle
+const int16_t rot_min_angle_max = 0;        // Highest allowed min. rotation angle
+const int16_t rot_max_angle = 450;          // Default max. rotation angle (end of the range)
+const int16_t rot_max_angle_min = 360;      // Lowest allowed max. rotation angle
+const int16_t rot_max_angle_max = 540;      // Highest allowed max. rotation angle
 const uint8_t rot_pwm_min_duty = 20;    // Duty cycle (%) at lowest speed, must be enough to keep the rotor moving
 
 // AP mode server config

@@ -62,7 +62,7 @@ export const useRotorStore = defineStore('rotor', () => {
 
     // Get wether rotor is in overlap mode
     const isOverlap = computed(() => {
-        return rotor.angle > 360;
+        return rotor.angle > 360 || rotor.angle < 0;
     });
 
     // Get wether a target has been set

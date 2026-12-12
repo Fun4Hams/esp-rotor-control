@@ -16,6 +16,7 @@
 - Use the arrow keys on your keyboard for precise manual control of the rotor.  
 - Smooth acceleration and deceleration.
 - Use overlap area to optimize rotation path.
+- Configurable rotation range: start -180° to 0°, end 360° to 540°, default 0° to 450° (e.g. -10° to 370° for a 380° rotor calibrated to the middle).
 - Support for a mini display (SSD1306).
 
 ### User Interface
@@ -193,7 +194,7 @@ RotorControl can publish its state to an MQTT broker and be controlled through i
 | `<base>/state` | out, retained | JSON: `angle`, `rotation` (-1/0/1), `direction` (`ccw`/`stop`/`cw`), `autoRotating`, `target`, `speed`, `currentSpeed`, `angularSpeed`, `adcVolts`, `rotorVolts`, `adcOk`, `screenOk`, `rssi`, `uptime`, `version` |
 | `<base>/angle` | out, retained | angle in degrees, e.g. `182.4` |
 | `<base>/cmd` | in | JSON like the UI: `{"target": 180}`, `{"target": 10, "useOverlap": false, "useSmoothSpeed": false}`, `{"rotation": 1}`, `{"rotation": 0}`, `{"speed": 60}` |
-| `<base>/set/target` | in | angle in degrees, 0 to 449 |
+| `<base>/set/target` | in | angle in degrees within the rotation range (default 0 to 450) |
 | `<base>/set/rotate` | in | `cw`, `ccw` or `stop` |
 | `<base>/set/speed` | in | max speed in %, 0 to 100 |
 | `<base>/set/stop` | in | any payload stops the rotor |
@@ -207,7 +208,7 @@ RotorControl can act as a Hamlib `rotctld` server, so programs that talk to rotc
 
 | Command | Long form | Function |
 |---|---|---|
-| `P az el` | `\set_pos` | Rotate to azimuth 0 to 449 (-180 to 0 is mapped to 180 to 360), elevation is ignored. Uses the overlap region and smooth speed like the UI. |
+| `P az el` | `\set_pos` | Rotate to an azimuth within the rotation range (default 0 to 450; -180 to 0 is mapped to 180 to 360 if it is below the range), elevation is ignored. Uses the overlap region and smooth speed like the UI. |
 | `p` | `\get_pos` | Current azimuth, elevation is always 0 |
 | `S` | `\stop` | Stop the rotor (also allowed without control permission) |
 | `K` | `\park` | Rotate to the park azimuth |
@@ -215,7 +216,7 @@ RotorControl can act as a Hamlib `rotctld` server, so programs that talk to rotc
 | `R n` | `\reset` | Stops the rotor |
 | `_` | `\get_info` | Model and firmware version |
 | `s` | `\get_status` | Status flags (`MOVING MOVING_AZ MOVING_LEFT`/`MOVING_RIGHT`) |
-| | `\dump_state` | Protocol version 1 and limits (`min_az=0`, `max_az=449`, `rot_type=Az`) |
+| | `\dump_state` | Protocol version 1 and limits (`min_az` / `max_az` = rotation range, default 0 / 450, `rot_type=Az`) |
 | `q` | | Close the connection |
 
 The extended response protocol (`+p`, `;p`, ...) is supported. A manual rotation started with `M` is stopped when its client disconnects. Like MQTT, rotctld has no login and the UI lock does not apply: anyone who can reach the port can control the rotor, so keep it in your local network or VPN.

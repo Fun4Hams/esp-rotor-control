@@ -43,7 +43,15 @@ namespace Rotor {
         use_pwm = rot_prefs.getBool("usePWM", false);
         pwm_freq = rot_prefs.getUInt("pwmFreq", rot_pwm_freq);
         reverse_delay = rot_prefs.getUInt("revDelay", rot_reverse_delay);
+        min_angle = rot_prefs.getShort("minAngle", rot_min_angle);
+        max_angle = rot_prefs.getShort("maxAngle", rot_max_angle);
         rot_prefs.end();
+        if (min_angle < rot_min_angle_min || min_angle > rot_min_angle_max) {
+            min_angle = rot_min_angle;
+        }
+        if (max_angle < rot_max_angle_min || max_angle > rot_max_angle_max) {
+            max_angle = rot_max_angle;
+        }
         if (reverse_delay > rot_reverse_delay_max) {
             reverse_delay = rot_reverse_delay;
         }
@@ -304,6 +312,20 @@ namespace Rotor {
         reverse_delay = delay_ms;
         rot_prefs.begin("rotPrefs", false);
         rot_prefs.putUInt("revDelay", delay_ms);
+        rot_prefs.end();
+        return true;
+    }
+
+    // => Set rotation range in degrees and save setting
+    bool Rotation::setRotationRange(const int16_t min, const int16_t max) {
+        if (min < rot_min_angle_min || min > rot_min_angle_max) { return false; }
+        if (max < rot_max_angle_min || max > rot_max_angle_max) { return false; }
+        if (min == min_angle && max == max_angle) { return true; }
+        min_angle = min;
+        max_angle = max;
+        rot_prefs.begin("rotPrefs", false);
+        rot_prefs.putShort("minAngle", min);
+        rot_prefs.putShort("maxAngle", max);
         rot_prefs.end();
         return true;
     }

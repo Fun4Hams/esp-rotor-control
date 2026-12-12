@@ -17,6 +17,12 @@ export const useSettingsStore = defineStore('settings', () => {
     const reverseDelayMin = 0;
     const reverseDelayMax = 30000;
 
+    // Allowed rotation range in degrees, below 0° and above 360° is overlap (see globals.h)
+    const minAngleMin = -180;
+    const minAngleMax = 0;
+    const maxAngleMin = 360;
+    const maxAngleMax = 540;
+
     // Allowed I/O pins for each function, keep in sync with firmware (Pins.cpp)
     // ESP32-WROOM-32 (DevKit V4). Never used: 1, 3 (serial), 6 - 11 (flash),
     // 12 (flash voltage strapping), 36, 39 (spurious interrupts with WiFi).
@@ -113,6 +119,8 @@ export const useSettingsStore = defineStore('settings', () => {
         usePWM: false,
         pwmFreq: 1000,
         reverseDelay: 1000,
+        minAngle: 0,
+        maxAngle: 450,
         md5: '--',
         bootMinutes: '1786',
         hostname: '',
@@ -203,6 +211,21 @@ export const useSettingsStore = defineStore('settings', () => {
     const getReverseDelayMsg = computed(() => {
         return JSON.stringify(settings, ['reverseDelay']);
     });
+
+    // Get rotation range JSON message
+    const getRotationRangeMsg = computed(() => {
+        return JSON.stringify(settings, ['minAngle', 'maxAngle']);
+    });
+
+    // Is min. rotation angle (in degrees) valid?
+    function isValidMinAngle(angle) {
+        return Number.isInteger(angle) && angle >= minAngleMin && angle <= minAngleMax;
+    }
+
+    // Is max. rotation angle (in degrees) valid?
+    function isValidMaxAngle(angle) {
+        return Number.isInteger(angle) && angle >= maxAngleMin && angle <= maxAngleMax;
+    }
 
     // Is reverse delay (in ms) valid?
     function isValidReverseDelay(delay) {
@@ -435,6 +458,15 @@ export const useSettingsStore = defineStore('settings', () => {
         }
     }
 
+    // Set rotation range in degrees
+    function setRotationRange(min, max) {
+        if (!isLockedByElse.value && isValidMinAngle(min) && isValidMaxAngle(max)) {
+            settings.minAngle = min;
+            settings.maxAngle = max;
+            umbrellaStore.sendRotationRange();
+        }
+    }
+
     // Set I/O pins, state is updated when controller responds
     function setPins(newPins) {
         const names = Object.keys(allowedPins);
@@ -465,6 +497,14 @@ export const useSettingsStore = defineStore('settings', () => {
         getReverseDelayMsg,
         isValidReverseDelay,
         setReverseDelay,
+        minAngleMin,
+        minAngleMax,
+        maxAngleMin,
+        maxAngleMax,
+        getRotationRangeMsg,
+        isValidMinAngle,
+        isValidMaxAngle,
+        setRotationRange,
         calibration,
         defaultFirmwareUrl,
         dividerFactor,

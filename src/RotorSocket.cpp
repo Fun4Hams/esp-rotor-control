@@ -359,6 +359,15 @@ namespace RotorSocket {
         // Distribute to clients
         Settings::sendRotorSettings();
       }
+
+      // Rotation range in degrees, both values are needed
+      val = doc["maxAngle"];
+      JsonVariant min_angle = doc["minAngle"];
+      if (!val.isNull() && !min_angle.isNull()) {
+        rotor_ctrl.setRotationRange(min_angle.as<const int16_t>(), val.as<const int16_t>());
+        // Distribute to clients
+        Settings::sendRotorSettings();
+      }
     }
 
     // ----- PINS -----

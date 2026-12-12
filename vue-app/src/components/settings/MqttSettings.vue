@@ -108,7 +108,7 @@
         <summary>{{ $t('settings.mqtt.topicsTitle') }}</summary>
         <ul class="topics monospace wrd-break">
           <li v-for="item in topics" :key="item.topic">
-            <span class="bold">{{ baseTopic }}/{{ item.topic }}</span>: {{ $t('settings.mqtt.topics.' + item.key) }}
+            <span class="bold">{{ baseTopic }}/{{ item.topic }}</span>: {{ $t('settings.mqtt.topics.' + item.key, { min: s.minAngle, max: s.maxAngle }) }}
             <template v-if="item.key === 'cmd'">{{ cmdExamples }}</template>
           </li>
         </ul>

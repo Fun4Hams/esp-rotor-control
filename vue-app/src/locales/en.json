@@ -173,7 +173,7 @@
         "angle": "current angle in degrees (retained)",
         "status": "online / offline (retained)",
         "cmd": "JSON command, e.g.",
-        "target": "rotate to angle in degrees (0 to 449)",
+        "target": "rotate to angle in degrees ({min} to {max})",
         "rotate": "cw, ccw or stop",
         "speed": "max speed in % (0 to 100)",
         "stop": "any payload stops the rotor"
@@ -187,7 +187,7 @@
       "control": "Allow control",
       "parkAz": "Park azimuth (°)",
       "btnDscr": "Save rotctld settings and restart the server.",
-      "invalid": "Invalid input: port 1 to 65535 (not the web server's port), park azimuth 0 to 449.",
+      "invalid": "Invalid input: port 1 to 65535 (not the web server's port), park azimuth {min} to {max}.",
       "statusOff": "Off",
       "statusNotListening": "Not running",
       "statusClients": "No clients | 1 client | {n} clients",
@@ -238,7 +238,7 @@
       "dscr": "Enables option to manually control the rotor using the arrow keys of your keyboard when in the controller tab."
     },
     "overlap": {
-      "dscr": "Allow the rotor to use the overlap area between 360° and 450° for automatic rotation."
+      "dscr": "Allow the rotor to use the overlap areas below 0° and above 360° (rotation range {min}° to {max}°) for automatic rotation."
     },
     "smoothSpeed": {
       "title": "Smooth Acceleration",
@@ -253,6 +253,13 @@
       "groupSSR": "AC motor with solid state relay",
       "groupInverter": "AC motor with inverter / chopper (IGBT, MOSFET)",
       "groupDC": "DC motor"
+    },
+    "rotationRange": {
+      "title": "Rotation Range",
+      "dscr": "Lowest and highest angle the rotor can turn to, as calibrated. Everything below 0° and above 360° is overlap. E.g. 0° to 450° for a rotor with 90° overlap at the end, or -10° to 370° for a rotor with 380° range calibrated to the middle. Limits targets from the web UI, favorites, MQTT and rotctld, and the overlap used for automatic rotation. Applies to all users.",
+      "minLabel": "Start in degrees ({min} – {max})",
+      "maxLabel": "End in degrees ({min} – {max})",
+      "btnDscr": "Confirm and apply the rotation range."
     },
     "reverseDelay": {
       "title": "Reverse Delay",
@@ -379,9 +386,9 @@
       "errorVoltage": "Position 2 voltage must not be less than or equal to position 1 voltage."
     },
     "guided": {
-      "step1": "Rotate the rotor to a position between 20° and 40° using the original control unit.",
+      "step1": "Rotate the rotor to a position between {min}° and {max}° using the original control unit.",
       "step2": "Enter the exact angle, read as accurately as possible on the control unit, in position 1 and confirm by pressing the check button.",
-      "step3": "Now, turn the rotor to a second position between 430° and 450°.",
+      "step3": "Now, turn the rotor to a second position between {min}° and {max}°.",
       "step4": "This time, enter the exact angle at position 2 and confirm it.",
       "step5": "Then press “Confirm”.",
       "confirmPosBtnDscr": "Confirm position {pos}.",
