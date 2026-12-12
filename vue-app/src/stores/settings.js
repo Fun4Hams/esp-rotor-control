@@ -62,6 +62,7 @@ export const useSettingsStore = defineStore('settings', () => {
         a1: 0.0,
         a2: 0.0,
         offset: 0.0,
+        inverted: false,  // Position voltage falls with increasing angle
         r1: 100000,  // Voltage divider, Rotor -- R1 -- ADC input
         r2: 35000    // Voltage divider, ADC input -- R2 -- GND
     });

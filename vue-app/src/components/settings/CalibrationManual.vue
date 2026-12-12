@@ -3,7 +3,7 @@
 
     <i18n-t keypath="calibration.manual.dscr" tag="p" scope="global">
       <template #comparison>
-        <span class="no-wrap">Pos. 1 &lt; Pos. 2</span>
+        <span class="no-wrap">{{ $t('commons.azimut') }} Pos. 1 &lt; Pos. 2</span>
       </template>
     </i18n-t>
 
@@ -146,11 +146,16 @@ function shakeForm() {
 
 // Confirm calibration
 // -------------------
+
+// Minimum voltage difference between both positions. The voltage may rise or
+// fall with the angle (potentiometer wired inversely), but must not be equal.
+const MIN_VOLT_DIFF = 0.001;
+
 function testNewParams() {
   if (newPos2Angle.value <= newPos1Angle.value) {
     alert(t('calibration.manual.errorAngle'));
     return false;
-  } else if (newPos2Adc.value <= newPos1Adc.value) {
+  } else if (Math.abs(newPos2Adc.value - newPos1Adc.value) < MIN_VOLT_DIFF) {
     alert(t('calibration.manual.errorVoltage'));
     return false;
   } else {

@@ -373,17 +373,20 @@
       "title": "Current Calibration",
       "dscr": "The currently used calibration parameters.",
       "btnDscr": "Restores default calibration.",
-      "confirmMessage": "Reset calibration to factory settings?\n\nTo display an accurate rotor position, an individual calibration is mandatory!"
+      "confirmMessage": "Reset calibration to factory settings?\n\nTo display an accurate rotor position, an individual calibration is mandatory!",
+      "direction": "Potentiometer",
+      "normal": "voltage rises with angle",
+      "inverted": "inverted, voltage falls with angle"
     },
     "title": "Rotor Calibration",
     "dscr": "In order for RotorControl to display the correct position, it must be calibrated. Either choose the guided calibration process or enter the parameters manually.",
     "guidedTab": "Guided",
     "manualTab": "Manual",
     "manual": {
-      "dscr": "Here, the calibration parameters can be entered manually, where {comparison} must apply. The parameters will be rounded to 4 decimal places.",
+      "dscr": "Here, the calibration parameters can be entered manually, where {comparison} must apply. The voltage may rise or fall from position 1 to position 2, so a potentiometer wired inversely is supported. The parameters will be rounded to 4 decimal places.",
       "btnDscr": "Confirm and apply calibration parameters.",
       "errorAngle": "Position 2 azimuth must not be less than or equal to position 1 azimuth.",
-      "errorVoltage": "Position 2 voltage must not be less than or equal to position 1 voltage."
+      "errorVoltage": "Position 1 and position 2 voltages must not be equal."
     },
     "guided": {
       "step1": "Rotate the rotor to a position between {min}° and {max}° using the original control unit.",
@@ -393,7 +396,7 @@
       "step5": "Then press “Confirm”.",
       "confirmPosBtnDscr": "Confirm position {pos}.",
       "confirmBtnDscr": "Confirm and apply calibration parameters.",
-      "errorVoltage": "Position 2 voltage must not be less than or equal to position 1 voltage.\n\nThe rotor must be rotated to the corresponding position ranges BEFORE entering the angles."
+      "errorVoltage": "The voltages at position 1 and position 2 differ by less than {min} V.\n\nThe rotor must be rotated to the corresponding position ranges BEFORE entering the angles."
     }
   },
   "update": {

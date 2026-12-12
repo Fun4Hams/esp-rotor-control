@@ -38,6 +38,11 @@
           >
         </div>
       </div>
+
+      <p class="small txt-dark">
+        {{ $t('calibration.current.direction') }}:
+        <span>{{ settingsStore.calibration.inverted ? $t('calibration.current.inverted') : $t('calibration.current.normal') }}</span>
+      </p>
     </template>
   </SettingCard>
 </template>
