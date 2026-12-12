@@ -100,13 +100,14 @@ namespace Rotor {
         // => Set reverse delay in ms (min. pause before changing direction)
         void setReverseDelay(const uint32_t delay_ms);
 
-        // => Set max. rotation angle in degrees (360° + overlap)
-        void setMaxAngle(const uint16_t angle);
+        // => Set rotation range in degrees (min. -180° to 0°, max. 360° to 540°)
+        void setRotationRange(const int16_t min, const int16_t max);
 
-        // => Get max. rotation angle in degrees
-        uint16_t getMaxAngle() const { return rotor.getMaxAngle(); }
+        // => Get rotation range in degrees
+        int16_t getMinAngle() const { return rotor.getMinAngle(); }
+        int16_t getMaxAngle() const { return rotor.getMaxAngle(); }
 
-        // => Return wether an angle is a valid rotation target (0° to max. rotation angle)
+        // => Return wether an angle is a valid rotation target (min. to max. rotation angle)
         bool isValidTarget(const float angle) const;
 
         // => Set calibration parameters, distribute new state to clients

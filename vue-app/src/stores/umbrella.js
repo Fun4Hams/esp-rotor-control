@@ -317,8 +317,8 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendMsg(identifiers.settings, settingsStore.getReverseDelayMsg);
     }
 
-    function sendMaxAngle() {
-        sendMsg(identifiers.settings, settingsStore.getMaxAngleMsg);
+    function sendRotationRange() {
+        sendMsg(identifiers.settings, settingsStore.getRotationRangeMsg);
     }
 
     function sendUser(action, user) {
@@ -342,7 +342,7 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendRotorSettings,
         sendPWMFreq,
         sendReverseDelay,
-        sendMaxAngle,
+        sendRotationRange,
         sendPins,
         sendUser
     };

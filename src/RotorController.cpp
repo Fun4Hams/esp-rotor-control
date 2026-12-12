@@ -168,19 +168,21 @@ namespace Rotor {
         }
     }
 
-    // => Set max. rotation angle in degrees
-    void RotorController::setMaxAngle(const uint16_t angle) {
-        bool success = rotor.setMaxAngle(angle);
+    // => Set rotation range in degrees
+    void RotorController::setRotationRange(const int16_t min, const int16_t max) {
+        bool success = rotor.setRotationRange(min, max);
         if (verbose) {
-            Serial.print(success ? "[Rotor] Set max. rotation angle: " : "[Rotor] Max. rotation angle rejected: ");
-            Serial.print(angle);
+            Serial.print(success ? "[Rotor] Set rotation range: " : "[Rotor] Rotation range rejected: ");
+            Serial.print(min);
+            Serial.print("° to ");
+            Serial.print(max);
             Serial.println("°.");
         }
     }
 
     // => Return wether an angle is a valid rotation target
     bool RotorController::isValidTarget(const float angle) const {
-        return !isnan(angle) && angle >= 0.0f && angle <= (float) rotor.getMaxAngle();
+        return !isnan(angle) && angle >= (float) rotor.getMinAngle() && angle <= (float) rotor.getMaxAngle();
     }
 
     // => Set calibration, distribute new state to clients
@@ -229,7 +231,9 @@ namespace Rotor {
                                    const bool use_smooth_speed) {
         // Reject targets outside of the rotation range
         if (!isValidTarget(target_angle)) {
-            Serial.print("[Rotor] Auto-rotation request denied. Target out of range (0 to ");
+            Serial.print("[Rotor] Auto-rotation request denied. Target out of range (");
+            Serial.print(rotor.getMinAngle());
+            Serial.print(" to ");
             Serial.print(rotor.getMaxAngle());
             Serial.println(").");
             return;
@@ -239,15 +243,18 @@ namespace Rotor {
         stop();
 
         // Determine shortest direction to target
+        const float min_angle = rotor.getMinAngle();
         const float max_angle = rotor.getMaxAngle();
         float current_angle = rotor.getAngle();
         float distance = target_angle - current_angle;
 
-        // Target angle can also be reached with +360° if that stays within the
-        // max. rotation angle (overlap region) -> choose the closer one.
+        // Target angle can also be reached with ±360° if that stays within the
+        // rotation range (overlap regions below 0° and above 360°) -> choose the closest one.
         if (use_overlap) {
-            for (float alt = target_angle + 360.0f; alt <= max_angle; alt += 360.0f) {
-                if (abs(alt - current_angle) < abs(distance)) {
+            for (int k = -2; k <= 2; k++) {
+                const float alt = target_angle + k * 360.0f;
+                if (k != 0 && alt >= min_angle && alt <= max_angle &&
+                    abs(alt - current_angle) < abs(distance)) {
                     distance = alt - current_angle;
                 }
             }

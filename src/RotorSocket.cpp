@@ -360,10 +360,11 @@ namespace RotorSocket {
         Settings::sendRotorSettings();
       }
 
-      // Max. rotation angle in degrees (360° + overlap)
+      // Rotation range in degrees, both values are needed
       val = doc["maxAngle"];
-      if (!val.isNull()) {
-        rotor_ctrl.setMaxAngle(val.as<const uint16_t>());
+      JsonVariant min_angle = doc["minAngle"];
+      if (!val.isNull() && !min_angle.isNull()) {
+        rotor_ctrl.setRotationRange(min_angle.as<const int16_t>(), val.as<const int16_t>());
         // Distribute to clients
         Settings::sendRotorSettings();
       }

@@ -218,7 +218,7 @@ namespace Screen {
         screen->fillCircle(cx, cy, 2, color);
 
         // Overlap Indicator
-        if (rotor_ctrl.rotor.last_angle > 360.0f) {
+        if (rotor_ctrl.rotor.last_angle > 360.0f || rotor_ctrl.rotor.last_angle < 0.0f) {
             screen->fillCircle(cx + r - 3, cy - r + 3, 2, color);
         }
 
@@ -247,7 +247,7 @@ namespace Screen {
         }
 
         // Overlap indicator
-        if (rotor_ctrl.rotor.last_angle > 360.0f) {
+        if (rotor_ctrl.rotor.last_angle > 360.0f || rotor_ctrl.rotor.last_angle < 0.0f) {
             screen->setCursor(113, 27);
             screen->print("OL");
         }

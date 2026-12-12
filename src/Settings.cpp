@@ -114,6 +114,7 @@ namespace Settings {
         doc["usePWM"] = rotor_ctrl.rotor.getUsePWM();
         doc["pwmFreq"] = rotor_ctrl.rotor.getPWMFreq();
         doc["reverseDelay"] = rotor_ctrl.rotor.getReverseDelay();
+        doc["minAngle"] = rotor_ctrl.getMinAngle();
         doc["maxAngle"] = rotor_ctrl.getMaxAngle();
         doc["md5"] = ESP.getSketchMD5();
         doc["bootMinutes"] = floor(millis() / 60000);
@@ -154,10 +155,11 @@ namespace Settings {
         settings_buffer = MSG_ID_SETTINGS;
         settings_buffer += "|";
 
-        StaticJsonDocument<96> doc;
+        StaticJsonDocument<128> doc;
         doc["usePWM"] = rotor_ctrl.rotor.getUsePWM();
         doc["pwmFreq"] = rotor_ctrl.rotor.getPWMFreq();
         doc["reverseDelay"] = rotor_ctrl.rotor.getReverseDelay();
+        doc["minAngle"] = rotor_ctrl.getMinAngle();
         doc["maxAngle"] = rotor_ctrl.getMaxAngle();
 
         serializeJson(doc, settings_buffer);

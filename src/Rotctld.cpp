@@ -16,7 +16,6 @@
 #define ROTCTLD_MAX_CLIENTS 4
 #define ROTCTLD_MAX_LINE_LENGTH 128
 #define ROTCTLD_DEFAULT_PORT 4533
-#define ROTCTLD_MIN_AZ 0.0f
 #define ROTCTLD_ROT_MODEL 2         // Hamlib NET rotctl
 
 using namespace RotctlProtocol;
@@ -39,7 +38,10 @@ namespace Rotctld {
 
     Client clients[ROTCTLD_MAX_CLIENTS];
 
-    // => Highest azimuth, the max. rotation angle set in the web UI
+    // => Azimuth limits, the rotation range set in the web UI
+    float minAz() {
+        return (float) rotor_ctrl.getMinAngle();
+    }
     float maxAz() {
         return (float) rotor_ctrl.getMaxAngle();
     }
@@ -64,7 +66,7 @@ namespace Rotctld {
         }
         // Rotor settings are not loaded yet -> check against the highest possible range,
         // park() checks the current range.
-        if (isnan(config.park_az) || config.park_az < ROTCTLD_MIN_AZ || config.park_az > rot_max_angle_max) {
+        if (isnan(config.park_az) || config.park_az < rot_min_angle_min || config.park_az > rot_max_angle_max) {
             config.park_az = 0.0f;
         }
         Serial.print("[rotctld] ");
@@ -97,8 +99,10 @@ namespace Rotctld {
             Serial.println("[rotctld] Error: Invalid port (0 or the web server's port).");
             return false;
         }
-        if (isnan(park_az) || park_az < ROTCTLD_MIN_AZ || park_az > maxAz()) {
-            Serial.print("[rotctld] Error: Park azimuth out of range (0 to ");
+        if (isnan(park_az) || park_az < minAz() || park_az > maxAz()) {
+            Serial.print("[rotctld] Error: Park azimuth out of range (");
+            Serial.print(minAz(), 0);
+            Serial.print(" to ");
             Serial.print(maxAz(), 0);
             Serial.println(").");
             return false;
@@ -159,20 +163,22 @@ namespace Rotctld {
             if (!config.allow_control) {
                 return RIG_EACCESS;
             }
-            // Accept -180..180 as sent by some clients
-            if (az < 0.0f && az >= -180.0f) {
+            // Accept -180..180 as sent by some clients: map an azimuth outside
+            // of the rotation range by ±360°, e.g. -90 -> 270 if the range starts at 0.
+            if (az < minAz() - 0.5f && az >= -180.0f) {
                 az += 360.0f;
             }
-            if (az < ROTCTLD_MIN_AZ || az > maxAz() + 0.5f) {
+            if (az < minAz() - 0.5f || az > maxAz() + 0.5f) {
                 return RIG_ELIMIT;
             }
-            az = min(az, maxAz());
+            az = constrain(az, minAz(), maxAz());
 
-            // Same target as the running auto rotation -> keep rotating, don't restart
-            if (rotor_ctrl.is_auto_rotating &&
-                (fabs(rotor_ctrl.auto_rotation_target - az) < 1.0f ||
-                 fabs(rotor_ctrl.auto_rotation_target - (az + 360.0f)) < 1.0f)) {
-                return RIG_OK;
+            // Same target as the running auto rotation (also ±360°) -> keep rotating, don't restart
+            if (rotor_ctrl.is_auto_rotating) {
+                const float diff = fmod(fabs(rotor_ctrl.auto_rotation_target - az), 360.0f);
+                if (diff < 1.0f || diff > 359.0f) {
+                    return RIG_OK;
+                }
             }
             manual_owner = -1;
             rotor_ctrl.rotateTo(az, true, true);
@@ -254,7 +260,7 @@ namespace Rotctld {
             return info;
         }
 
-        float minAz() override { return ROTCTLD_MIN_AZ; }
+        float minAz() override { return Rotctld::minAz(); }
         float maxAz() override { return Rotctld::maxAz(); }
         int model() override { return ROTCTLD_ROT_MODEL; }
     };

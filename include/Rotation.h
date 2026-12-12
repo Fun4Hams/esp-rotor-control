@@ -40,8 +40,9 @@ namespace Rotor {
         unsigned long stop_ms = 0;      // millis() when the last rotation was stopped
         int8_t pending_dir = -1;        // Direction waiting for the reverse delay to pass, -1: none
 
-        // Max. rotation angle in degrees: 360° plus the overlap range
-        uint16_t max_angle = rot_max_angle;
+        // Rotation range in degrees, below 0° and above 360° is overlap
+        int16_t min_angle = rot_min_angle;
+        int16_t max_angle = rot_max_angle;
 
         // => Return wether starting in given direction must wait for the reverse delay, pins_mutex must be locked
         bool mustWaitForReverse(const int8_t dir) const;
@@ -149,12 +150,13 @@ namespace Rotor {
         // => Get reverse delay in ms
         uint32_t getReverseDelay() const { return reverse_delay; }
 
-        // => Set max. rotation angle in degrees (360° + overlap) and save setting.
-        // Returns false if the angle is out of range.
-        bool setMaxAngle(const uint16_t angle);
+        // => Set rotation range in degrees and save setting.
+        // Returns false if an angle is out of its allowed range.
+        bool setRotationRange(const int16_t min, const int16_t max);
 
-        // => Get max. rotation angle in degrees
-        uint16_t getMaxAngle() const { return max_angle; }
+        // => Get rotation range in degrees
+        int16_t getMinAngle() const { return min_angle; }
+        int16_t getMaxAngle() const { return max_angle; }
 
         // => Return wether a started rotation is waiting for the reverse delay to pass
         bool isReversePending() const { return pending_dir >= 0; }

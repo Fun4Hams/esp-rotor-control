@@ -13,7 +13,7 @@
 
     <template #content>
       <p class="txt-dark" style="">
-        {{ $t('settings.overlap.dscr', { max: settingsStore.settings.maxAngle }) }}
+        {{ $t('settings.overlap.dscr', { min: settingsStore.settings.minAngle, max: settingsStore.settings.maxAngle }) }}
       </p>
     </template>
   </SettingCard>

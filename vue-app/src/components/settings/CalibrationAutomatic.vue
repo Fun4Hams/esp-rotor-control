@@ -2,7 +2,7 @@
   <!-- Steps -->
   <div class="flex-vst gap-one">
     <ol class="steps flex-vl gap" type="1">
-      <li>{{ $t('calibration.guided.step1') }}</li>
+      <li>{{ $t('calibration.guided.step1', { min: pos1Range[0], max: pos1Range[1] }) }}</li>
       <li>{{ $t('calibration.guided.step2') }}</li>
       <li>{{ $t('calibration.guided.step3', { min: pos2Range[0], max: pos2Range[1] }) }}</li>
       <li>{{ $t('calibration.guided.step4') }}</li>
@@ -165,7 +165,8 @@ function valueInRange(value, range) {
 // Calibration parameters
 // ----------------------
 const newPos1Angle = ref(null);
-const pos1Range = [20, 40];
+// 20° to 40° into the rotation range
+const pos1Range = computed(() => [settingsStore.settings.minAngle + 20, settingsStore.settings.minAngle + 40]);
 
 // Test wether entered value on pos 1 input is not allowed
 const isNewPos1AngleWrong = computed(() => {
@@ -174,7 +175,7 @@ const isNewPos1AngleWrong = computed(() => {
     return false;
   } else if (
     testInputForNumber(newPos1Angle.value) &&
-    valueInRange(newPos1Angle.value, pos1Range)
+    valueInRange(newPos1Angle.value, pos1Range.value)
   ) {
     return false;
   } else {
@@ -261,10 +262,10 @@ function shakePos2Form() {
 // ------------------------------------
 const isAutoConfirmEnabled = computed(() => {
   if (
-    pos1Angle.value >= pos1Range[0] &&
-    pos1Angle.value <= pos1Range[1] &&
-    pos2Angle.value >= pos2Range[0] &&
-    pos2Angle.value <= pos2Range[1]
+    pos1Angle.value >= pos1Range.value[0] &&
+    pos1Angle.value <= pos1Range.value[1] &&
+    pos2Angle.value >= pos2Range.value[0] &&
+    pos2Angle.value <= pos2Range.value[1]
   ) {
     return true;
   } else {

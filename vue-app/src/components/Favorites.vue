@@ -30,7 +30,7 @@
 
           <!-- Input Labels -->
           <label for="fav-name" class="small txt-dark">{{ $t('favorites.nameLabel') }}</label>
-          <label for="fav-angle" class="small txt-dark">{{ $t('commons.azimut') }} (0° - {{ maxAngle }}°)</label>
+          <label for="fav-angle" class="small txt-dark">{{ $t('commons.azimut') }} ({{ minAngle }}° - {{ maxAngle }}°)</label>
 
           <!-- Name -->
           <input
@@ -53,9 +53,9 @@
             :class="{ 'red-outline': isAngleWrong }"
             type="Number"
             name="fav-angle"
-            min="0"
+            :min="minAngle"
             :max="maxAngle"
-            pattern="\d*"
+            pattern="-?\d*"
             :placeholder="$t('commons.angle')"
             ref="angleInput"
             v-model="newAngle"
@@ -209,11 +209,12 @@ function toggleForm() {
 // Favorite parameters
 // -------------------
 const maxNameLength = 30;
+const minAngle = computed(() => settingsStore.settings.minAngle);
 const maxAngle = computed(() => settingsStore.settings.maxAngle);
 
 // Used to add outline to input if value is not allowed
 const isAngleWrong = computed(() => {
-  if (newAngle.value > maxAngle.value || newAngle.value < 0) {
+  if (newAngle.value > maxAngle.value || newAngle.value < minAngle.value) {
     return true;
   } else {
     return false;
@@ -260,14 +261,14 @@ function shakeForm() {
 // ------------
 function addFavorite() {
   // Inputs should not be empty and angle should be a number
-  if (!newName.value.trim() || !newAngle.value || Number.isNaN(newAngle.value)) {
+  if (!newName.value.trim() || newAngle.value === '' || newAngle.value === null || Number.isNaN(Number(newAngle.value))) {
     shakeForm();
     return false;
   }
 
-  // Angle should be between 0° and the max. rotation angle and not have decimals
+  // Angle should be within the rotation range and not have decimals
   const newAngleValue = Math.round(Number(newAngle.value));
-  if (newAngleValue < 0.0 || newAngleValue > maxAngle.value) {
+  if (newAngleValue < minAngle.value || newAngleValue > maxAngle.value) {
     shakeForm();
     return false;
   }
@@ -313,6 +314,8 @@ function requestAngle(angle) {
   // Action 2: Rotate to angle
   if (angle > 360) {
     angle -= 360;
+  } else if (angle < 0) {
+    angle += 360;
   }
   umbrellaStore.sendTarget(angle);
 }

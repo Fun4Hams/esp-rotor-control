@@ -17,7 +17,9 @@ export const useSettingsStore = defineStore('settings', () => {
     const reverseDelayMin = 0;
     const reverseDelayMax = 30000;
 
-    // Allowed range of max. rotation angle in degrees, 360° + overlap (see globals.h)
+    // Allowed rotation range in degrees, below 0° and above 360° is overlap (see globals.h)
+    const minAngleMin = -180;
+    const minAngleMax = 0;
     const maxAngleMin = 360;
     const maxAngleMax = 540;
 
@@ -117,6 +119,7 @@ export const useSettingsStore = defineStore('settings', () => {
         usePWM: false,
         pwmFreq: 1000,
         reverseDelay: 1000,
+        minAngle: 0,
         maxAngle: 450,
         md5: '--',
         bootMinutes: '1786',
@@ -209,10 +212,15 @@ export const useSettingsStore = defineStore('settings', () => {
         return JSON.stringify(settings, ['reverseDelay']);
     });
 
-    // Get max. rotation angle JSON message
-    const getMaxAngleMsg = computed(() => {
-        return JSON.stringify(settings, ['maxAngle']);
+    // Get rotation range JSON message
+    const getRotationRangeMsg = computed(() => {
+        return JSON.stringify(settings, ['minAngle', 'maxAngle']);
     });
+
+    // Is min. rotation angle (in degrees) valid?
+    function isValidMinAngle(angle) {
+        return Number.isInteger(angle) && angle >= minAngleMin && angle <= minAngleMax;
+    }
 
     // Is max. rotation angle (in degrees) valid?
     function isValidMaxAngle(angle) {
@@ -450,11 +458,12 @@ export const useSettingsStore = defineStore('settings', () => {
         }
     }
 
-    // Set max. rotation angle in degrees
-    function setMaxAngle(angle) {
-        if (!isLockedByElse.value && isValidMaxAngle(angle)) {
-            settings.maxAngle = angle;
-            umbrellaStore.sendMaxAngle();
+    // Set rotation range in degrees
+    function setRotationRange(min, max) {
+        if (!isLockedByElse.value && isValidMinAngle(min) && isValidMaxAngle(max)) {
+            settings.minAngle = min;
+            settings.maxAngle = max;
+            umbrellaStore.sendRotationRange();
         }
     }
 
@@ -488,11 +497,14 @@ export const useSettingsStore = defineStore('settings', () => {
         getReverseDelayMsg,
         isValidReverseDelay,
         setReverseDelay,
+        minAngleMin,
+        minAngleMax,
         maxAngleMin,
         maxAngleMax,
-        getMaxAngleMsg,
+        getRotationRangeMsg,
+        isValidMinAngle,
         isValidMaxAngle,
-        setMaxAngle,
+        setRotationRange,
         calibration,
         defaultFirmwareUrl,
         dividerFactor,
