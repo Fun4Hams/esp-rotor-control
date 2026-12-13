@@ -40,12 +40,12 @@
     <text x="252" y="644">GPIO19</text>
     <text x="252" y="694">GPIO32</text>
   </g>
-  <text x="70" y="200" class="small">3V3 and GND: see power flags</text>
+  <text x="70" y="186" class="small">3V3 and GND: see power flags</text>
 
   <!-- SSR module -->
   <rect x="440" y="140" width="210" height="210" rx="8" class="box ssr"/>
   <text x="545" y="125" text-anchor="middle" class="t title">4-channel SSR module</text>
-  <text x="545" y="368" text-anchor="middle" class="small">low-level trigger at 3.3 V, outputs rated for 24 … 28 V AC</text>
+  <text x="545" y="368" text-anchor="middle" class="small">low-level trigger at 3.3 V, AC outputs</text>
   <g class="pin">
     <text x="448" y="174">DC+</text><text x="448" y="204">DC−</text>
     <text x="448" y="234">IN1</text><text x="448" y="264">IN2</text>
@@ -171,7 +171,7 @@
 
   <g class="small">
     <text x="60" y="760">All GND symbols are connected (ESP32 GND, SSR DC−, ADS1115 GND, GND of the 12 V supply). The AC side (orange) is isolated by the SSRs and has no connection to GND.</text>
-    <text x="60" y="776">SSRs must switch 24 … 28 V AC at the motor current incl. start-up. Triac SSRs specified from 100 V AC (e.g. G3MB-202P) may not switch reliably at 24 V; MOSFET (AC/DC) SSRs do.</text>
+    <text x="60" y="776">CH1 / CH2 switch one end of the 24 … 28 V AC secondary to the CW or CCW coil; the other end goes to the motor common. Choose SSRs for the motor current incl. start-up.</text>
     <text x="60" y="792">The pot needs a stable DC voltage (12 V shown), any drift moves the reading. D1 (13 V stand-off) sits before the divider. Speed control is not possible: disable PWM, GPIO 26 stays unused.</text>
   </g>
 </svg>
