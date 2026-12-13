@@ -21,10 +21,33 @@
 - Optional second rotor for the elevation (see [Elevation Rotor](#elevation-rotor)), disabled and hidden by default.
 
 ### User Interface
-![Screenshot of the RotorContrl user interface](assets/controller-rot.png)
+![RotorControl main page while rotating to a target](assets/ui-main.png)
+
+<table>
+  <tr>
+    <td width="34%"><img src="assets/ui-mobile.png" alt="Main page on a phone"></td>
+    <td><img src="assets/ui-main-elevation.png" alt="Main page with the optional elevation rotor"></td>
+  </tr>
+  <tr>
+    <td align="center">Phone</td>
+    <td align="center">With the optional elevation rotor</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img src="assets/ui-settings-system.png" alt="Settings: system, hardware status and I/O pins"></td>
+    <td><img src="assets/ui-settings-calibration.png" alt="Settings: positional voltage, voltage divider and calibration"></td>
+  </tr>
+  <tr>
+    <td align="center">Settings: hardware status, I/O pins, hostname</td>
+    <td align="center">Settings: positional voltage, voltage divider, calibration</td>
+  </tr>
+</table>
 
 ## Table of Contents
 * [Hardware](#hardware)
+  + [Wiring](#wiring)
   + [Pin Configuration](#pin-configuration)
 * [Build & Flash Firmware](#build-flash-firmware)
   + [Step 1 (UI)](#step-1-ui)
@@ -49,14 +72,25 @@ To build your own RotorControl device, you need the following components:
 
 - **ESP32** development board with 4MB flash memory (WROOM 32, NodeMCU, DevKitC V4). [[↗]](https://www.az-delivery.de/en/products/esp-32-dev-kit-c-v4)
 - **ADS1115** 16 bit ADC module. [[↗]](https://www.az-delivery.de/en/products/analog-digitalwandler-ads1115-mit-i2c-interface?_pos=1&_sid=02f9dc370&_ss=r)
-- 2/3 voltage divider to scale down 0-4.5 V to 0-3 V, e.g.\
-  $V_{\mathrm{in}} \leftrightarrow 1\mathrm{k}\Omega \leftrightarrow V_{\mathrm{out}} \leftrightarrow 2\mathrm{k}\Omega \leftrightarrow \mathrm{GND} $
+- **4-channel SSR module** with DC outputs (MOSFET / PhotoMOS) and low-level trigger that switches reliably at 3.3 V. Channels 1 and 2 are used for CW and CCW, channels 3 and 4 for the optional elevation rotor. AC-only modules (e.g. with G3MB-202P) don't work, they can't switch the DC control lines of the rotor.
+- Voltage divider for the position voltage, by default R1 = 100 kΩ (rotor side) and R2 = 35 kΩ (to GND). It scales 0 to 4.5 V down to 0 to 1.17 V at the ADC input. Other values can be entered in the UI, see [Voltage Divider](#voltage-divider).
+- **TVS diode** to protect the position input, e.g. SMAJ6.0A (6 V stand-off, unidirectional), and optionally a 100 nF capacitor at the ADC input.
 - One **LED** with a corresponding resistor.
 - One **push button**.
 - **6-pin MINI-Din** cable and a corresponding plug or socket. [[↗]](https://www.reichelt.com/de/en/shop/product/build-in_mini-din_jack_6-pin-235714?country=de&CCTYPE=private&LANGUAGE=en#closemodal)
 - SSD1306 OLED display **(optional)**, 0.96" with 128x64 pixels. [[↗]](https://www.az-delivery.de/en/products/0-96zolldisplay?_pos=1&_sid=6660f1687&_ss=r)
 
 The links are only suggestions; various suppliers offer these parts.
+
+### Wiring
+![Wiring diagram: ESP32, 4-channel SSR module, ADS1115 with voltage divider and TVS diode, rotor control unit](assets/wiring.svg)
+
+- **Rotation (CW / CCW):** GPIO 16 and 17 drive the inputs of SSR channels 1 and 2. The outputs are active low, so the module must switch on at a low input. Each SSR output connects Mini-DIN pin 1 (CW) or pin 2 (CCW) to GND (pin 5) while the rotor turns. Power the module's input side from 3V3, so that a high GPIO level turns the channel off completely.
+- **Elevation (optional):** GPIO 18 (down) and 23 (up) drive SSR channels 3 and 4, which switch the elevation controller's down/up lines in the same way. Its position voltage goes to ADS1115 A1 through its own divider and TVS diode.
+- **Speed:** GPIO 26 (DAC) is connected directly to Mini-DIN pin 3.
+- **Position:** Mini-DIN pin 4 goes through R1 (100 kΩ) to ADS1115 A0, R2 (35 kΩ) goes from A0 to GND. The TVS diode D1 sits at the connector side of R1, from pin 4 to GND: it clamps surges and ESD from the rotor cable, and R1 limits the current that reaches the ADC. Low-voltage TVS diodes leak some current below their stand-off voltage: with a 6 V stand-off and at most 4.5 V on the line this is small and the calibration covers it, while a 5 V type would leak noticeably near 4.5 V. Even at the clamping voltage of the SMAJ6.0A (10.3 V) the divider keeps A0 at 2.7 V, below the ADS1115 limit. C1 (100 nF, optional) filters noise at the ADC input.
+- **ADS1115:** VDD to 3V3, ADDR to GND (address 0x48), SCL to GPIO 22, SDA to GPIO 21. An optional SSD1306 display shares the I²C bus.
+- **Ground:** ESP32 GND, SSR DC−, ADS1115 GND and Mini-DIN pin 5 are connected.
 
 ### Pin Configuration
 The project uses the following pin configuration. The pins can be changed in the UI under **Settings > System > I/O Pins** (applied after a reboot). The defaults are defined in `include/globals.h`.
@@ -66,17 +100,17 @@ The project uses the following pin configuration. The pins can be changed in the
 | Push Button | ESP Pin 32 & GND |Used to reset WiFi & toggle display. |
 | ADS1115 SCL | ESP Pin 22 | ADC I²C Serial Clock |
 | ADS1115 SDA | ESP Pin 21 | ADC I²C Serial Data |
-| ADS1115 A0/C0  | Voltage divider $V_\mathrm{out}$ | ADC input, must not exceed 3.3 V |
+| ADS1115 A0/C0  | Voltage divider $V_\mathrm{out}$ | ADC input, must not exceed 3.3 V (max. 1.17 V with the default divider) |
 | SSD1306 SCL | ESP Pin 22 | Display I²C Serial Clock |
 | SSD1306 SDA | ESP Pin 21 | Display I²C Serial Data |
-| Ext. control Mini-DIN Pin 1 | ESP Pin 16  | Rotate CW  |
-| Ext. control Mini-DIN Pin 2 | ESP Pin 17  | Rotate CCW |
+| Ext. control Mini-DIN Pin 1 | ESP Pin 16 via SSR CH1 | Rotate CW, switched to GND |
+| Ext. control Mini-DIN Pin 2 | ESP Pin 17 via SSR CH2 | Rotate CCW, switched to GND |
 | Ext. control Mini-DIN Pin 3 | ESP Pin 26 (DAC) | Speed control:<br>Control unit accepts 0 to 5V.<br>ESP DAC delivers 0 to 3.3 V. |
-| Ext. control Mini-DIN Pin 4 | Voltage divider $V_\mathrm{in}$ | Positional voltage:<br> Control unit outputs 0 to 4.5 V. |
+| Ext. control Mini-DIN Pin 4 | Voltage divider $V_\mathrm{in}$ and TVS diode | Positional voltage:<br> Control unit outputs 0 to 4.5 V. |
 | Ext. control Mini-DIN Pin 5 | GND  | Ground |
 | Ext. control Mini-DIN Pin 6 | N/C  | - |
-| Elevation down | ESP Pin 18 | Optional elevation rotor, only used if enabled |
-| Elevation up | ESP Pin 23 | Optional elevation rotor, only used if enabled |
+| Elevation down | ESP Pin 18 via SSR CH3 | Optional elevation rotor, only used if enabled |
+| Elevation up | ESP Pin 23 via SSR CH4 | Optional elevation rotor, only used if enabled |
 | Elevation speed | none | Optional, DAC pin. GPIO 25 is free by default and can be used |
 | ADS1115 A1/C1 | Voltage divider $V_\mathrm{out}$ | Elevation position voltage (A1 to A3 selectable), must not exceed 3.3 V |
 
