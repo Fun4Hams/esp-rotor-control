@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <g id="gnd" stroke="#1f2937" stroke-width="2" fill="none">
+      <line x1="0" y1="0" x2="0" y2="10"/>
+      <line x1="-10" y1="10" x2="10" y2="10"/>
+      <line x1="-6" y1="14" x2="6" y2="14"/>
+      <line x1="-2" y1="18" x2="2" y2="18"/>
+    </g>
+  </defs>
+  <style>
+    .w { stroke: #1f2937; stroke-width: 2; fill: none; }
+    .ac { stroke: #b45309; stroke-width: 2.5; fill: none; }
+    .box { fill: #f3f4f6; stroke: #1f2937; stroke-width: 2; }
+    .esp { fill: #e0f2fe; } .ssr { fill: #fef3c7; } .ads { fill: #dcfce7; } .din { fill: #ede9fe; } .trf { fill: #ffedd5; }
+    .t { fill: #111827; }
+    .title { font-weight: bold; font-size: 15px; }
+    .small { font-size: 11px; fill: #4b5563; }
+    .pin { font-size: 12px; fill: #111827; }
+    .val { font-size: 12px; fill: #1d4ed8; font-weight: bold; }
+    .opt { stroke-dasharray: 6 4; }
+    .dot { fill: #1f2937; }
+    .pwr { font-size: 11px; font-weight: bold; fill: #b91c1c; }
+  </style>
+  <rect x="0" y="0" width="1200" height="820" fill="#ffffff"/>
+  <text x="600" y="34" text-anchor="middle" class="t" style="font-size:20px;font-weight:bold">Scenario A: via the rotor control unit</text>
+  <text x="600" y="56" text-anchor="middle" class="small" style="font-size:13px">Yaesu G-800/1000/2800 control unit, external control socket. All lines are DC, no SSR needed. Position voltage 0 … 5 V.</text>
+
+  <!-- ESP32 -->
+  <rect x="60" y="120" width="200" height="610" rx="8" class="box esp"/>
+  <text x="160" y="148" text-anchor="middle" class="t title">ESP32 DevKitC</text>
+  <text x="160" y="166" text-anchor="middle" class="small">(WROOM-32, 4 MB)</text>
+  <g class="pin" text-anchor="end">
+    <text x="252" y="214">GPIO16</text>
+    <text x="252" y="294">GPIO17</text>
+    <text x="252" y="374">GPIO26 (DAC)</text>
+    <text x="252" y="514">GPIO22 (SCL)</text>
+    <text x="252" y="544">GPIO21 (SDA)</text>
+    <text x="252" y="589">GPIO18</text>
+    <text x="252" y="609">GPIO23</text>
+    <text x="252" y="644">GPIO19</text>
+    <text x="252" y="694">GPIO32</text>
+  </g>
+  <text x="70" y="186" class="small">3V3 and GND: see power flags</text>
+
+  <line x1="260" y1="210" x2="360" y2="210" class="w"/>
+  <rect x="360" y="202" width="44" height="16" class="w" fill="#ffffff"/>
+  <line x1="404" y1="210" x2="1000" y2="210" class="w"/>
+  <text x="382" y="197" text-anchor="middle" class="val">470 Ω</text>
+  <text x="440" y="204" class="small">CW (active low)</text>
+
+  <circle cx="320" cy="210" r="3.5" class="dot"/>
+  <line x1="320" y1="210" x2="320" y2="218" class="w"/>
+  <line x1="311" y1="218" x2="329" y2="218" class="w"/>
+  <line x1="311" y1="218" x2="308" y2="215" class="w"/>
+  <line x1="329" y1="218" x2="332" y2="221" class="w"/>
+  <polygon points="311,234 329,234 320,218" fill="#1f2937"/>
+  <line x1="320" y1="234" x2="320" y2="242" class="w"/><use href="#gnd" x="320" y="242"/>
+
+  <line x1="260" y1="290" x2="360" y2="290" class="w"/>
+  <rect x="360" y="282" width="44" height="16" class="w" fill="#ffffff"/>
+  <line x1="404" y1="290" x2="1000" y2="290" class="w"/>
+  <text x="382" y="277" text-anchor="middle" class="val">470 Ω</text>
+  <text x="440" y="284" class="small">CCW (active low)</text>
+
+  <circle cx="320" cy="290" r="3.5" class="dot"/>
+  <line x1="320" y1="290" x2="320" y2="298" class="w"/>
+  <line x1="311" y1="298" x2="329" y2="298" class="w"/>
+  <line x1="311" y1="298" x2="308" y2="295" class="w"/>
+  <line x1="329" y1="298" x2="332" y2="301" class="w"/>
+  <polygon points="311,314 329,314 320,298" fill="#1f2937"/>
+  <line x1="320" y1="314" x2="320" y2="322" class="w"/><use href="#gnd" x="320" y="322"/>
+
+  <line x1="260" y1="370" x2="360" y2="370" class="w"/>
+  <rect x="360" y="362" width="44" height="16" class="w" fill="#ffffff"/>
+  <line x1="404" y1="370" x2="1000" y2="370" class="w"/>
+  <text x="382" y="357" text-anchor="middle" class="val">470 Ω</text>
+  <text x="440" y="364" class="small">speed voltage 0 … 3.3 V</text>
+
+  <circle cx="320" cy="370" r="3.5" class="dot"/>
+  <line x1="320" y1="370" x2="320" y2="378" class="w"/>
+  <line x1="311" y1="378" x2="329" y2="378" class="w"/>
+  <line x1="311" y1="378" x2="308" y2="375" class="w"/>
+  <line x1="329" y1="378" x2="332" y2="381" class="w"/>
+  <polygon points="311,394 329,394 320,378" fill="#1f2937"/>
+  <line x1="320" y1="394" x2="320" y2="402" class="w"/><use href="#gnd" x="320" y="402"/>
+
+  <text x="290" y="262" class="val">D2</text>
+  <text x="290" y="342" class="val">D3</text>
+  <text x="290" y="422" class="val">D4</text>
+  <text x="440" y="236" class="small">D2 … D4: TVS / ESD diodes PESD3V3S1UL (3.3 V stand-off) on the ESP32 side,</text>
+  <text x="440" y="250" class="small">470 Ω in series limit the current from the cable. Same for the optional elevation lines.</text>
+  <polyline points="260,585 290,585" class="w opt"/><polyline points="260,605 290,605" class="w opt"/>
+  <text x="296" y="589" class="small">EL down (opt.)</text>
+  <text x="296" y="609" class="small">EL up (opt.)</text>
+
+  <!-- Mini-DIN -->
+  <rect x="1000" y="150" width="160" height="500" rx="8" class="box din"/>
+  <text x="1080" y="128" text-anchor="middle" class="t title">Rotor control unit</text>
+  <text x="1080" y="143" text-anchor="middle" class="small">6-pin Mini-DIN, ext. control</text>
+  <g class="pin">
+    <text x="1008" y="214">1  rotate CW</text>
+    <text x="1008" y="294">2  rotate CCW</text>
+    <text x="1008" y="374">3  speed</text>
+    <text x="1008" y="524">4  position</text>
+    <text x="1008" y="584">5  GND</text>
+    <text x="1008" y="624">6  n/c</text>
+  </g>
+  <polyline points="1000,580 970,580 970,600" class="w"/><use href="#gnd" x="970" y="600"/>
+
+  <!-- ADS1115 -->
+  <rect x="440" y="430" width="200" height="200" rx="8" class="box ads"/>
+  <text x="540" y="420" text-anchor="middle" class="t title">ADS1115 (0x48)</text>
+  <g class="pin">
+    <text x="448" y="454">VDD</text><text x="448" y="484">GND</text><text x="448" y="514">SCL</text>
+    <text x="448" y="544">SDA</text><text x="448" y="574">ADDR</text>
+  </g>
+  <g class="pin" text-anchor="end"><text x="632" y="524">A0</text><text x="632" y="594">A1</text></g>
+  <line x1="440" y1="450" x2="400" y2="450" class="w"/>
+  <text x="396" y="454" text-anchor="end" class="pwr">3V3</text>
+  <line x1="440" y1="480" x2="410" y2="480" class="w"/><use href="#gnd" x="410" y="480"/>
+  <line x1="260" y1="510" x2="440" y2="510" class="w"/>
+  <line x1="260" y1="540" x2="440" y2="540" class="w"/>
+  <polyline points="440,570 420,570 420,590" class="w"/><use href="#gnd" x="420" y="590"/>
+  <text x="270" y="470" class="small">SSD1306 (opt.)</text>
+  <text x="270" y="484" class="small">on same I²C bus</text>
+  <polyline points="640,590 660,590 660,720 600,720" class="w opt"/>
+  <text x="594" y="724" text-anchor="end" class="small">elevation position (opt.): same TVS + divider</text>
+
+  <!-- C1, R2, R1, D1 -->
+  <line x1="640" y1="520" x2="820" y2="520" class="w"/>
+  <circle cx="720" cy="520" r="3.5" class="dot"/><circle cx="780" cy="520" r="3.5" class="dot"/>
+  <line x1="720" y1="520" x2="720" y2="548" class="w opt"/>
+  <line x1="706" y1="548" x2="734" y2="548" class="w"/><line x1="706" y1="556" x2="734" y2="556" class="w"/>
+  <line x1="720" y1="556" x2="720" y2="590" class="w opt"/><use href="#gnd" x="720" y="590"/>
+  <text x="700" y="625" text-anchor="middle" class="val">C1 100 nF</text>
+  <text x="700" y="640" text-anchor="middle" class="small">(optional)</text>
+  <line x1="780" y1="520" x2="780" y2="540" class="w"/>
+  <rect x="772" y="540" width="16" height="40" class="w" fill="#ffffff"/>
+  <line x1="780" y1="580" x2="780" y2="600" class="w"/><use href="#gnd" x="780" y="600"/>
+  <text x="796" y="560" class="val">R2</text><text x="796" y="575" class="val">33 kΩ</text>
+  <rect x="820" y="512" width="60" height="16" class="w" fill="#ffffff"/>
+  <text x="850" y="503" text-anchor="middle" class="val">R1 22 kΩ</text>
+  <line x1="880" y1="520" x2="1000" y2="520" class="w"/>
+  <circle cx="930" cy="520" r="3.5" class="dot"/>
+  <line x1="930" y1="520" x2="930" y2="545" class="w"/>
+  <line x1="918" y1="545" x2="942" y2="545" class="w"/>
+  <line x1="918" y1="545" x2="914" y2="541" class="w"/>
+  <line x1="942" y1="545" x2="946" y2="549" class="w"/>
+  <polygon points="918,567 942,567 930,545" fill="#1f2937"/>
+  <line x1="930" y1="567" x2="930" y2="600" class="w"/><use href="#gnd" x="930" y="600"/>
+  <text x="948" y="565" class="val">D1</text>
+  <text x="900" y="640" text-anchor="middle" class="val">D1 TVS SMAJ6.5A</text>
+  <text x="900" y="655" text-anchor="middle" class="small">(6.5 V stand-off, unidirectional)</text>
+  <text x="725" y="680" class="small">0 … 5 V before R1  →  0 … 3.0 V at A0 (× 33 / 55)</text>
+
+  <line x1="260" y1="640" x2="290" y2="640" class="w"/>
+  <rect x="290" y="632" width="44" height="16" class="w" fill="#ffffff"/>
+  <text x="312" y="625" text-anchor="middle" class="val">330 Ω</text>
+  <line x1="334" y1="640" x2="350" y2="640" class="w"/>
+  <polygon points="350,628 350,652 372,640" fill="#16a34a" stroke="#1f2937" stroke-width="2"/>
+  <line x1="372" y1="628" x2="372" y2="652" class="w"/>
+  <text x="361" y="670" text-anchor="middle" class="small">LED</text>
+  <line x1="372" y1="640" x2="392" y2="640" class="w"/><use href="#gnd" x="392" y="640"/>
+  <line x1="260" y1="690" x2="300" y2="690" class="w"/>
+  <circle cx="303" cy="690" r="3" class="w"/><line x1="306" y1="688" x2="336" y2="676" class="w"/>
+  <circle cx="339" cy="690" r="3" class="w"/>
+  <line x1="342" y1="690" x2="392" y2="690" class="w"/><use href="#gnd" x="392" y="690"/>
+  <text x="321" y="715" text-anchor="middle" class="small">push button</text>
+
+  <g class="small">
+    <text x="60" y="760">All GND symbols are connected (ESP32 GND, ADS1115 GND, Mini-DIN pin 5). Dashed: optional elevation rotor (to the elevation control unit, protected like CW / CCW).</text>
+    <text x="60" y="776">GPIO 16 / 17 pull Mini-DIN pins 1 / 2 to GND to rotate (outputs are active low). Enter R1 = 22 kΩ, R2 = 33 kΩ under Settings › Calibration › Voltage Divider.</text>
+    <text x="60" y="792">D1 sits before the divider: 6.5 V stand-off, above the 5 V position voltage. During a surge R1 limits the current into the ADS1115 to well below 1 mA.</text>
+  </g>
+</svg>
