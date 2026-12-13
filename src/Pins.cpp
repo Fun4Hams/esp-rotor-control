@@ -37,7 +37,7 @@ namespace Pins {
     };
 
     // Free pins tried for the elevation rotor (defaults first), see assignFreeElPins()
-    const uint8_t el_candidates[] = {default_el_pins[0], default_el_pins[1], 18, 23, 27};
+    const uint8_t el_candidates[] = {default_el_pins[0], default_el_pins[1], 27, 33, 16, 17};
 
     // => Is function a speed voltage (DAC) output?
     bool isSpeed(const uint8_t function) {

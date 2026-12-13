@@ -377,7 +377,7 @@
       "pins": "Down: GPIO {down}, up: GPIO {up}.",
       "speedDAC": "Speed voltage on GPIO {pin} (DAC).",
       "speedPWM": "No speed voltage output: the speed can only be controlled with PWM on the up/down outputs.",
-      "confirmEnable": "Enable the elevation rotor?\n\nIts outputs (default GPIO 16 down, GPIO 17 up) become active. Check the I/O pins and the wiring first."
+      "confirmEnable": "Enable the elevation rotor?\n\nIts outputs (default GPIO 18 down, GPIO 23 up) become active. Check the I/O pins and the wiring first."
     }
   },
   "calibration": {

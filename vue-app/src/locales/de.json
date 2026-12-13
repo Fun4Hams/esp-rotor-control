@@ -377,7 +377,7 @@
       "pins": "Runter: GPIO {down}, hoch: GPIO {up}.",
       "speedDAC": "Geschwindigkeitsspannung an GPIO {pin} (DAC).",
       "speedPWM": "Kein Geschwindigkeitsausgang: Die Geschwindigkeit lässt sich nur per PWM an den Ausgängen hoch/runter steuern.",
-      "confirmEnable": "Elevationsrotor aktivieren?\n\nSeine Ausgänge (Standard GPIO 16 runter, GPIO 17 hoch) werden aktiv. Vorher I/O-Pins und Verdrahtung prüfen."
+      "confirmEnable": "Elevationsrotor aktivieren?\n\nSeine Ausgänge (Standard GPIO 18 runter, GPIO 23 hoch) werden aktiv. Vorher I/O-Pins und Verdrahtung prüfen."
     }
   },
   "calibration": {

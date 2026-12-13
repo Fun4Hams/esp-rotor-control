@@ -69,15 +69,15 @@ The project uses the following pin configuration. The pins can be changed in the
 | ADS1115 A0/C0  | Voltage divider $V_\mathrm{out}$ | ADC input, must not exceed 3.3 V |
 | SSD1306 SCL | ESP Pin 22 | Display I²C Serial Clock |
 | SSD1306 SDA | ESP Pin 21 | Display I²C Serial Data |
-| Ext. control Mini-DIN Pin 1 | ESP Pin 25  | Rotate CW  |
-| Ext. control Mini-DIN Pin 2 | ESP Pin 33  | Rotate CCW |
+| Ext. control Mini-DIN Pin 1 | ESP Pin 16  | Rotate CW  |
+| Ext. control Mini-DIN Pin 2 | ESP Pin 17  | Rotate CCW |
 | Ext. control Mini-DIN Pin 3 | ESP Pin 26 (DAC) | Speed control:<br>Control unit accepts 0 to 5V.<br>ESP DAC delivers 0 to 3.3 V. |
 | Ext. control Mini-DIN Pin 4 | Voltage divider $V_\mathrm{in}$ | Positional voltage:<br> Control unit outputs 0 to 4.5 V. |
 | Ext. control Mini-DIN Pin 5 | GND  | Ground |
 | Ext. control Mini-DIN Pin 6 | N/C  | - |
-| Elevation down | ESP Pin 16 | Optional elevation rotor, only used if enabled |
-| Elevation up | ESP Pin 17 | Optional elevation rotor, only used if enabled |
-| Elevation speed | none | Optional, DAC pin. Both DAC pins are used by default, GPIO 25 becomes free when CW is moved to another pin |
+| Elevation down | ESP Pin 18 | Optional elevation rotor, only used if enabled |
+| Elevation up | ESP Pin 23 | Optional elevation rotor, only used if enabled |
+| Elevation speed | none | Optional, DAC pin. GPIO 25 is free by default and can be used |
 | ADS1115 A1/C1 | Voltage divider $V_\mathrm{out}$ | Elevation position voltage (A1 to A3 selectable), must not exceed 3.3 V |
 
 > [!CAUTION]
@@ -155,7 +155,7 @@ Enter your resistor values under `Settings > Calibration > Voltage Divider` (def
 ## Elevation Rotor
 A second rotor for the elevation can be added, e.g. a Yaesu G-550 or the elevation part of a G-5500. It is disabled by default: while it is off, no elevation control, setting, calibration or pin is shown, and its GPIO pins and ADC input are not touched.
 
-Enable it under `Settings > Features > Elevation Rotor` and choose the ADS1115 input of its position voltage (default A1, A0 is the azimuth). Its pins (default GPIO 16 down, GPIO 17 up, both active low like the azimuth outputs) are set under `Settings > System > I/O Pins`. The elevation speed can be controlled by PWM on the up/down outputs, or by a voltage on a DAC pin if one is free (GPIO 25, after moving the azimuth CW output to another pin).
+Enable it under `Settings > Features > Elevation Rotor` and choose the ADS1115 input of its position voltage (default A1, A0 is the azimuth). Its pins (default GPIO 18 down, GPIO 23 up, both active low like the azimuth outputs) are set under `Settings > System > I/O Pins`. The elevation speed can be controlled by PWM on the up/down outputs, or by a voltage on a DAC pin if one is free (GPIO 25 by default).
 
 The elevation rotor has its own rotation range (default 0° to 90°, start -90° to 0°, end 45° to 180° for rotors that flip over), reverse delay, PWM setting and frequency, calibration and voltage divider (`Settings > Calibration > Elevation`). Smooth acceleration applies to both rotors. The main page shows an elevation gauge with up/down buttons (or Page Up / Page Down), a target input and, with a speed output, a speed slider. Favorites can store an elevation, too.
 

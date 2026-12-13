@@ -14,14 +14,13 @@ const uint8_t default_sda_pin = 21;             // I2C data (ADS1115, SSD1306)
 const uint8_t default_scl_pin = 22;             // I2C clock (ADS1115, SSD1306)
 
 // Default rotation pins { CCW (left), CW (right) }
-const uint8_t default_rot_pins[2] = {33, 25};   // { Mini-DIN pin 2, Mini-DIN pin 1 }
+const uint8_t default_rot_pins[2] = {17, 16};   // { Mini-DIN pin 2, Mini-DIN pin 1 }
 const uint8_t default_speed_pin = 26;           // Mini-DIN pin 3, must be a DAC pin (25, 26)
 
 // Default elevation rotation pins { DOWN, UP }, only used if the elevation rotor is enabled.
-const uint8_t default_el_pins[2] = {16, 17};
-// Elevation speed voltage, must be a DAC pin. Both DAC pins are in use by default,
-// so it is off (PIN_NONE) and elevation speed is controlled via PWM only.
-// GPIO 25 can be used after moving the azimuth CW output to another pin.
+const uint8_t default_el_pins[2] = {18, 23};
+// Elevation speed voltage, must be a DAC pin. Off (PIN_NONE) by default, so the
+// elevation speed is controlled via PWM only. The free DAC pin GPIO 25 can be used.
 const uint8_t PIN_NONE = 0xff;
 const uint8_t default_el_speed_pin = PIN_NONE;
 
