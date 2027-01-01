@@ -32,7 +32,7 @@
 
         <!-- Lock (BR) -->
         <div
-          v-if="settingsStore.lock.isLocked"
+          v-if="settingsStore.lock.isLocked || settingsStore.positionLock.locked"
           id="lock-lbl"
           class="corner-lbl medium bold no-select"
         >
@@ -47,8 +47,8 @@
         ref="compass"
         @click="requestAngle"
         :class="{
-          'mouse-inside': uiStore.ui.showRequestNeedle && !settingsStore.isLockedByElse && props.isInteractive,
-          'locked': settingsStore.isLockedByElse && props.isInteractive
+          'mouse-inside': uiStore.ui.showRequestNeedle && !settingsStore.isRotationBlocked && props.isInteractive,
+          'locked': settingsStore.isRotationBlocked && props.isInteractive
         }"
         viewBox="0 30 1000 940"
         style="fill-rule: evenodd; clip-rule: evenodd; stroke-linejoin: round; stroke-miterlimit: 2"
@@ -79,7 +79,7 @@
           <path
             id="cmp-ol-indicator"
             :style="
-              settingsStore.isLockedByElse && props.isInteractive
+              settingsStore.isRotationBlocked && props.isInteractive
                 ? 'fill: var(--compass-color)'
                 : 'fill: var(--alert-color)'
             "
@@ -120,13 +120,13 @@
             <text
               class="no-select"
               :class="{
-                'cmp-lbl-disabled': settingsStore.isLockedByElse && props.isInteractive,
-                'cmp-lbl-enabled': !settingsStore.isLockedByElse && props.isInteractive
+                'cmp-lbl-disabled': settingsStore.isRotationBlocked && props.isInteractive,
+                'cmp-lbl-enabled': !settingsStore.isRotationBlocked && props.isInteractive
               }"
               :x="favoriteXCoordinate(fav.angle)"
               :y="favoriteYCoordinate(fav.angle) + 2"
               style="fill: var(--text-color-accent)"
-              :tabindex="!settingsStore.isLockedByElse && props.isInteractive ? 0 : -1"
+              :tabindex="!settingsStore.isRotationBlocked && props.isInteractive ? 0 : -1"
               dominant-baseline="middle"
             >
               {{ fav.id }}
@@ -163,7 +163,7 @@
           id="cmp-req-needle"
           style="fill: var(--compass-req-needle-color)"
           :style="{ transform: 'rotate(' + uiStore.ui.requestAngle + 'deg)' }"
-          :class="{ 'hide-opacity': !uiStore.ui.showRequestNeedle || settingsStore.isLockedByElse || !props.isInteractive }"
+          :class="{ 'hide-opacity': !uiStore.ui.showRequestNeedle || settingsStore.isRotationBlocked || !props.isInteractive }"
         >
           <path d="M500,120 L 515,160 L 515,700 L 500,700 L 485,700 L 485,160" />
         </g>
@@ -193,7 +193,7 @@
 
           <!-- Main Label -->
           <text
-            v-if="!uiStore.ui.preferRequestAngle || !uiStore.ui.showRequestNeedle || settingsStore.isLockedByElse"
+            v-if="!uiStore.ui.preferRequestAngle || !uiStore.ui.showRequestNeedle || settingsStore.isRotationBlocked"
             class="bold"
             x="500px"
             y="500px"
@@ -204,7 +204,7 @@
           </text>
 
           <text
-            v-if="uiStore.ui.preferRequestAngle && uiStore.ui.showRequestNeedle && !settingsStore.isLockedByElse"
+            v-if="uiStore.ui.preferRequestAngle && uiStore.ui.showRequestNeedle && !settingsStore.isRotationBlocked"
             class="bold monospace"
             x="500px"
             y="500px"
@@ -219,7 +219,7 @@
             v-if="!uiStore.ui.preferRequestAngle"
             :class="{
               'hide-opacity':
-                !uiStore.ui.showRequestNeedle || settingsStore.isLockedByElse || !props.isInteractive
+                !uiStore.ui.showRequestNeedle || settingsStore.isRotationBlocked || !props.isInteractive
             }"
             x="500px"
             y="548"
@@ -233,7 +233,7 @@
             v-if="uiStore.ui.preferRequestAngle"
             :class="{
               'hide-opacity':
-                !uiStore.ui.showRequestNeedle || settingsStore.isLockedByElse || !props.isInteractive
+                !uiStore.ui.showRequestNeedle || settingsStore.isRotationBlocked || !props.isInteractive
             }"
             x="500px"
             y="548"
@@ -261,10 +261,10 @@
             @keyup.space="sendTargetIfAllowed(deg.angle)"
             @keydown.space.prevent=""
             :class="{
-              'cmp-lbl-disabled': settingsStore.isLockedByElse && props.isInteractive,
-              'cmp-lbl-enabled': !settingsStore.isLockedByElse && props.isInteractive
+              'cmp-lbl-disabled': settingsStore.isRotationBlocked && props.isInteractive,
+              'cmp-lbl-enabled': !settingsStore.isRotationBlocked && props.isInteractive
             }"
-            :tabindex="!settingsStore.isLockedByElse && props.isInteractive ? 0 : -1"
+            :tabindex="!settingsStore.isRotationBlocked && props.isInteractive ? 0 : -1"
             dominant-baseline="middle"
           >
             {{ deg.angle }}°
@@ -366,10 +366,10 @@ const cardinalLabels = [
   { dir: 'NW', x: 263, y: 313, rot: -45 }
 ];
 
-// Change ring color if rotor is locked by someone else
+// Change ring color if rotating is blocked (position lock or locked by someone else)
 // ----------------------------------------------------
 const ringColor = computed(() => {
-  if (settingsStore.isLockedByElse && props.isInteractive) {
+  if (settingsStore.isRotationBlocked && props.isInteractive) {
     return 'fill: var(--alert-color)';
   } else {
     return 'fill: var(--compass-color)';
@@ -384,7 +384,7 @@ const radiusFactor = 0.5 - 0.09;
 // Mousemove
 // ---------
 function setRequestAngleMouse(event) {
-  if (settingsStore.isLockedByElse) return;
+  if (settingsStore.isRotationBlocked) return;
 
   // Transform mouse position from inside compass
   // bounding-rectangle to polar coordinates.
@@ -413,7 +413,7 @@ function setRequestAngleMouse(event) {
 // ---------
 function setRequestAngleTouch(event) {
   // Ignore multi-touch events & do nothing if locked.
-  if (event.touches.length !== 1 || settingsStore.isLockedByElse) {
+  if (event.touches.length !== 1 || settingsStore.isRotationBlocked) {
     uiStore.ui.showRequestNeedle = false;
     uiStore.ui.isMouseInCompass = false;
     return;
@@ -451,7 +451,7 @@ function setRequestAngleTouch(event) {
 // Touchend
 // --------
 function cmpTouchEnd(event) {
-  if (!settingsStore.isLockedByElse && uiStore.ui.isMouseInCompass) {
+  if (!settingsStore.isRotationBlocked && uiStore.ui.isMouseInCompass) {
     event.preventDefault();   // prevent click event
     requestAngle();
     uiStore.ui.isMouseInCompass = false;
@@ -486,7 +486,7 @@ watch(
 // Request auto rotation from mouse click in compass
 // -------------------------------------------------
 function requestAngle() {
-  if (!settingsStore.isLockedByElse && props.isInteractive && uiStore.ui.isMouseInCompass) {
+  if (!settingsStore.isRotationBlocked && props.isInteractive && uiStore.ui.isMouseInCompass) {
     // Make request needle flicker
     const needle = document.getElementById('cmp-req-needle');
     needle.style.filter = 'brightness(120%)';
@@ -503,7 +503,7 @@ function requestAngle() {
 function sendFavoriteIfAllowed(fav) {
   sendTargetIfAllowed(fav.angle);
   if (
-    !settingsStore.isLockedByElse &&
+    !settingsStore.isRotationBlocked &&
     props.isInteractive &&
     settingsStore.hasElevation &&
     typeof fav.elevation === 'number'
@@ -513,7 +513,7 @@ function sendFavoriteIfAllowed(fav) {
 }
 
 function sendTargetIfAllowed(angle) {
-  if (!settingsStore.isLockedByElse && props.isInteractive) {
+  if (!settingsStore.isRotationBlocked && props.isInteractive) {
     umbrellaStore.sendTarget(angle);
   }
 }

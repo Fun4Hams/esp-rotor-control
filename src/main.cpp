@@ -13,6 +13,7 @@
 #include <SimpleFS.h>
 #include <WiFiFunctions.h>
 #include <Diagnostics.h>
+#include <PositionLock.h>
 #include <RotorController.h>  // Exposes Global: rotor_ctrl
 #include <Settings.h>
 #include <Favorites.h>        // Exposes Global: favorites
@@ -30,7 +31,7 @@
 //#define COUNT_LOOP_CYCLE_TIME
 
 // Software version
-const String version = "0.23.0";
+const String version = "0.24.0";
 
 // ESP ID
 String esp_id = "";
@@ -158,6 +159,9 @@ void setup() {
 
   // Initialise multi purpose button
   initMultiButton();          
+
+  // Load position lock, must be known before anything can start a rotation
+  PositionLock::init();
 
   // Initialise rotor controller instance
   if(!rotor_ctrl.init()) {    

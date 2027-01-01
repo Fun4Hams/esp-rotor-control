@@ -186,7 +186,7 @@
         <button
           class="fav-rot btn-std-resp flex-cc"
           :title="$t('favorites.moveToBtn')"
-          :disabled="settingsStore.isLockedByElse"
+          :disabled="settingsStore.isRotationBlocked"
           @click="requestAngle(fav.angle, fav.elevation)"
         >
           <Icon v-if="isAnyRotating" icon="fa-solid fa-pause" class="small-icon" />
@@ -375,7 +375,7 @@ function resetFavorites() {
 // ----------------------------------
 function requestAngle(angle, elevation) {
   // Rotor is locked
-  if (settingsStore.isLockedByElse) {
+  if (settingsStore.isRotationBlocked) {
     return;
   }
 

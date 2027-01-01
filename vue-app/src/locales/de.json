@@ -76,6 +76,14 @@
     "lockedInfo": "Rotor {locked} von ",
     "locked": "gesperrt"
   },
+  "positionLock": {
+    "title": "Positionssperre",
+    "dscr": "Schützt den Rotor vor dem Drehen, z.B. bei heruntergefahrenem Mast. Blockiert alle Steuerungen inkl. MQTT und rotctld und bleibt nach einem Neustart aktiv.",
+    "locked": "Position gesperrt",
+    "unlocked": "Position nicht gesperrt",
+    "releaseConfirm": "Positionssperre aufheben? Der Rotor kann danach wieder gedreht werden.",
+    "notSaved": "Der Controller konnte diesen Zustand nicht speichern. Er geht bei einem Neustart verloren."
+  },
   "favorites": {
     "title": "Favoriten",
     "dscr": "Lege bis zu 10 Favoriten an, die per Tastendruck automatisch angefahren werden können.",

@@ -13,6 +13,7 @@
         <ManualRotation></ManualRotation>
         <SpeedControl></SpeedControl>
         <ElevationControl v-if="settingsStore.hasElevation"></ElevationControl>
+        <PositionLock></PositionLock>
         <Lock></Lock>
         <Favorites></Favorites>
       </template>
@@ -33,6 +34,7 @@ import SpeedControl from '@/components/SpeedControl.vue';
 import ManualRotation from '@/components/ManualRotation.vue';
 import Favorites from '@/components/Favorites.vue';
 import Lock from '@/components/Lock.vue';
+import PositionLock from '@/components/PositionLock.vue';
 import ElevationControl from '@/components/ElevationControl.vue';
 
 import { onBeforeMount } from 'vue';

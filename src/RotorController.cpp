@@ -6,6 +6,7 @@
 #include <Rotation.h>
 #include <RotorMessenger.h>
 #include <RotorController.h>
+#include <PositionLock.h>
 #include <RotorSocket.h>        // Exposes Global: websocket
 
 
@@ -72,7 +73,12 @@ namespace Rotor {
         if (!is_rotating) {
             direction = dir;
             is_rotating = true;
-            rotor.startRotation(direction);
+            if (!rotor.startRotation(direction)) {
+                // Position lock is active, also resets a prepared auto-rotation
+                stop();
+                Serial.print(cfg.tag); Serial.println(" Rotation denied, position is locked.");
+                return;
+            }
             messenger.sendLastRotation(false);
             if (verbose) {
                 Serial.print(cfg.tag);
@@ -270,6 +276,11 @@ namespace Rotor {
                                    const bool use_overlap,
                                    const bool use_smooth_speed) {
         if (!isEnabled()) {
+            return;
+        }
+
+        if (PositionLock::isLocked()) {
+            Serial.print(cfg.tag); Serial.println(" Auto-rotation request denied, position is locked.");
             return;
         }
 

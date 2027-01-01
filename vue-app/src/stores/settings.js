@@ -142,6 +142,12 @@ export const useSettingsStore = defineStore('settings', () => {
         name: useStorage('lock-name', '')
     });
 
+    // Position lock, blocks every rotation on the controller. Stored there permanently.
+    const positionLock = reactive({
+        locked: false,
+        saved: true     // false: controller could not store the state
+    });
+
     // New firmware file
     const firmware = reactive({
         file: null,
@@ -240,6 +246,9 @@ export const useSettingsStore = defineStore('settings', () => {
             return false;
         }
     });
+
+    // Can the rotor not be rotated by this user right now?
+    const isRotationBlocked = computed(() => isLockedByElse.value || positionLock.locked);
 
     // Get calibration JSON message
     function getCalibrationMsg(a1_value, u1_value, a2_value, u2_value) {
@@ -535,6 +544,17 @@ export const useSettingsStore = defineStore('settings', () => {
         umbrellaStore.sendLock();
     }
 
+    // Position lock
+    // -------------
+
+    // Lock / release the rotor position, state is updated when controller responds.
+    // Locking is always possible, releasing only if the rotor isn't reserved by someone else.
+    function setPositionLock(locked) {
+        if (authStore.canRotate && (locked || !isLockedByElse.value)) {
+            umbrellaStore.sendPositionLock(locked);
+        }
+    }
+
     // Screen
     // ------
 
@@ -669,9 +689,12 @@ export const useSettingsStore = defineStore('settings', () => {
         favorites,
         settings,
         lock,
+        positionLock,
+        setPositionLock,
         firmware,
         hasMaxFavorites,
         isLockedByElse,
+        isRotationBlocked,
         getCalibrationMsg,
         getFavoritesMsg,
         getLockMsg,

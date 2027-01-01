@@ -5,6 +5,7 @@
 
 #include <globals.h>
 #include <Rotation.h>
+#include <PositionLock.h>
 #include <Adafruit_ADS1X15.h>
 #include <Timer.h>
 
@@ -419,11 +420,14 @@ namespace Rotor {
     // => Start rotation in given direction.
     // If the rotor turned the other way just before, the pins stay off until
     // the reverse delay has passed. The rotation is then started from loop().
-    void Rotation::startRotation(const uint8_t dir) {
+    // Returns false if the position lock is active. It's checked with pins_mutex held:
+    // locking sets the lock first and then stops the rotor, so no start can slip through.
+    bool Rotation::startRotation(const uint8_t dir) {
         std::lock_guard<std::mutex> lock(pins_mutex);
+        if (PositionLock::isLocked()) { return false; }
         if (active_dir == (int8_t) dir) {
             pending_dir = -1;
-            return;
+            return true;
         }
 
         // Switching directly from one direction to the other: stop first
@@ -442,11 +446,12 @@ namespace Rotor {
                 Serial.print(reverse_delay - (millis() - stop_ms));
                 Serial.println(" ms before changing direction.");
             }
-            return;
+            return true;
         }
         pending_dir = -1;
         active_dir = dir;
         applyPins();
+        return true;
     }
 
     // => Stop rotor
@@ -465,7 +470,9 @@ namespace Rotor {
     void Rotation::loop() {
         if (pending_dir < 0) { return; }
         std::lock_guard<std::mutex> lock(pins_mutex);
-        if (pending_dir >= 0 && !mustWaitForReverse(pending_dir)) {
+        if (PositionLock::isLocked()) {
+            pending_dir = -1;
+        } else if (pending_dir >= 0 && !mustWaitForReverse(pending_dir)) {
             active_dir = pending_dir;
             pending_dir = -1;
             applyPins();
