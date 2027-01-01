@@ -479,7 +479,8 @@ namespace Rotor {
         rotor.update();
 
         // Calculate angular speed
-        if (with_angular_speed && rotor.getADCStatus()) {
+        // (no new value if the last ADC read has failed)
+        if (with_angular_speed && rotor.getADCStatus() && rotor.last_ms != previous.last_ms) {
             float new_angular_speed = (rotor.last_angle - previous.last_angle) 
                                     / (rotor.last_ms - previous.last_ms) * 1000.0f;
             

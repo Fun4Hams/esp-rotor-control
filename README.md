@@ -202,6 +202,13 @@ Once the ESP is succesfully connected, you can begin using RotorControl and acce
 
 The hostname (default `rotor`) is used for both DHCP/DNS and mDNS. It can be changed under `Settings > System > Hostname` and takes effect after a reboot.
 
+### Connection problems
+If the controller is sometimes unreachable, `Settings > System` shows why:
+- **Network:** signal strength, access point, number of connection drops, and time, duration and reason of the last one. Below about -75 dBm, expect lost packets.
+- **Reboot:** reason of the last restart (e.g. supply voltage too low, crash, WiFi not reconnected) and the longest delay in the main loop.
+
+A lost connection is restored automatically. After 3 s without WiFi a running rotation is stopped, after 5 min RotorControl restarts.
+
 ## Calibration
 To ensure RotorControl displays the correct rotor position, calibration is required.
 To calibrate, go to `Settings > Calibration > Rotor Calibration` and choose either the guided, or manual calibration process. Before, ensure the physical control unit of the rotator is calibrated, too.

@@ -24,6 +24,25 @@
         <span>{{ $t('settings.reboot.lastBoot') }}:</span>
         <span>{{ lastBootHumanized }}</span>
       </div>
+      <div class="border-box flex-vst gap-one" v-if="settingsStore.settings.restartReason">
+        <div class="flex-csp gap-one">
+          <span class="txt-dark">{{ $t('settings.reboot.reason') }}</span>
+          <span class="r-align">
+            {{ $t('settings.reboot.reasons.' + settingsStore.settings.restartReason) }}
+            <template v-if="settingsStore.settings.restartWifiReason">
+              <br />{{ settingsStore.settings.restartWifiReason }}
+            </template>
+          </span>
+        </div>
+        <div class="flex-csp gap-one" :title="$t('settings.reboot.stallDscr')">
+          <span class="txt-dark">{{ $t('settings.reboot.stall') }}</span>
+          <span class="r-align">{{ settingsStore.settings.maxStallMs }} ms ({{ settingsStore.settings.maxStallSection }})</span>
+        </div>
+        <div class="flex-csp gap-one">
+          <span class="txt-dark">{{ $t('settings.reboot.heap') }}</span>
+          <span class="r-align">{{ toKB(settingsStore.settings.freeHeap) }} / {{ toKB(settingsStore.settings.minFreeHeap) }} kB</span>
+        </div>
+      </div>
     </template>
   </SettingCard>
 </template>
@@ -42,6 +61,10 @@ const { t } = useI18n();
 
 const rebootBtn = ref(null);
 const waitingForReboot = ref(false);
+
+function toKB(bytes) {
+  return Math.round(bytes / 1024);
+}
 
 // Send reboot command to ESP
 function reboot() {

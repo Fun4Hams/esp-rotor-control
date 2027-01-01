@@ -32,6 +32,16 @@ namespace WiFiFunctions {
 
     extern struct WiFiConfig wifi_config;
 
+    // Loss of the WiFi connection since boot
+    struct ConnectionInfo {
+        uint16_t drops = 0;             // Number of lost connections
+        uint8_t drop_reason = 0;        // Reason of the last loss reported by the driver, 0: none
+        unsigned long drop_ms = 0;      // millis() of the last loss
+        unsigned long outage_ms = 0;    // Duration of the last completed outage
+    };
+
+    extern struct ConnectionInfo connection;
+
     // => Clear WiFi credentials with empty strings
     bool resetCredentials();
 
@@ -62,8 +72,9 @@ namespace WiFiFunctions {
     // => Scan for the configured SSID and connect to the strongest AP
     void connectStrongest();
 
-    // => Reconnect after a lost connection (rescans for the strongest AP)
-    void reconnect();
+    // => Watch the connection and reconnect if it was lost. Never blocks, call from main loop.
+    // @return time since the connection was lost in ms, 0 if connected
+    unsigned long watchConnection();
 
     // => Start AP mode server and ask for local WiFi credentials.
     // @return true if success, false if server could no be started

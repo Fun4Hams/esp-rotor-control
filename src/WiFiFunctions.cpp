@@ -13,6 +13,7 @@
 #include <RotorServer.h>
 #include <Settings.h>
 #include <Users.h>
+#include <Diagnostics.h>
 
 #include <AppAssets.h>
 
@@ -92,7 +93,7 @@ namespace WiFiFunctions {
       wifi_led.blinkBlocking(4, 250);
       Serial.println("[BTN] pressed. Resetting WiFi credentials and restart.");
       resetCredentials();
-      ESP.restart();
+      Diagnostics::restart(Diagnostics::CAUSE_WIFI_SETUP);
     } else {
       multi_btn_pressed = false;
       Serial.println("failed.");
@@ -198,11 +199,24 @@ namespace WiFiFunctions {
   volatile uint8_t last_disconnect_reason = 0;
   bool disconnect_logger_registered = false;
 
+  struct ConnectionInfo connection;
+  volatile bool is_up = false;            // Connection is established
+  volatile bool attempt_failed = false;   // Driver gave up the running connect attempt
+
   // => Log the reason of every STA disconnect, helps diagnosing failed connects
   void registerDisconnectLogger() {
     if (disconnect_logger_registered) return;
     WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
-      last_disconnect_reason = info.wifi_sta_disconnected.reason;
+      const uint8_t reason = info.wifi_sta_disconnected.reason;
+      last_disconnect_reason = reason;
+      if (is_up) {
+        // Keep the reason of the loss itself, failed reconnects report their own
+        is_up = false;
+        connection.drop_reason = reason;
+      } else if (reason != WIFI_REASON_ASSOC_LEAVE) {
+        // ASSOC_LEAVE is the result of our own WiFi.disconnect()
+        attempt_failed = true;
+      }
       Serial.printf("[WiFi] Disconnected, reason %u (%s)\n",
                     info.wifi_sta_disconnected.reason,
                     WiFi.disconnectReasonName((wifi_err_reason_t) info.wifi_sta_disconnected.reason));
@@ -210,19 +224,10 @@ namespace WiFiFunctions {
     disconnect_logger_registered = true;
   }
 
-  // => Scan for all access points broadcasting the configured SSID and
-  // connect to the one with the strongest signal (locked to its BSSID and channel).
-  // Falls back to the saved BSSID, or to a plain SSID connect, if the scan
-  // does not find the network (e.g. hidden SSID).
-  // Blocks for the duration of the scan (about 2-4 s).
-  void connectStrongest() {
-    // Make sure no connect attempt is running, a scan would otherwise fail
-    WiFi.disconnect(false, false);
-    delay(100);
-
-    // Synchronous scan, all channels, include hidden networks
-    int16_t n = WiFi.scanNetworks(false, true);
-
+  // => Connect to the access point with the strongest signal (locked to its BSSID
+  // and channel) out of n scan results. Falls back to a plain SSID connect, if the
+  // scan did not find the network (e.g. hidden SSID).
+  void connectFromScan(const int16_t n) {
     int best = -1;
     if (n > 0) {
       for (int i = 0; i < n; ++i) {
@@ -238,6 +243,7 @@ namespace WiFiFunctions {
       Serial.printf("[WiFi] Network scan failed (%d).\n", n);
     }
 
+    attempt_failed = false;
     if (best >= 0) {
       uint8_t bssid[6];
       memcpy(bssid, WiFi.BSSID(best), 6);
@@ -261,9 +267,118 @@ namespace WiFiFunctions {
     WiFi.begin(wifi_config.ssid.c_str(), wifi_config.password.c_str());
   }
 
-  // => Reconnect after a lost connection, rescanning for the strongest AP
-  void reconnect() {
-    connectStrongest();
+  // => Scan and connect to the strongest access point.
+  // Blocks for the duration of the scan (about 2-4 s), only used during setup.
+  void connectStrongest() {
+    // Make sure no connect attempt is running, a scan would otherwise fail
+    WiFi.disconnect(false, false);
+    delay(100);
+
+    // Synchronous scan, all channels, include hidden networks
+    connectFromScan(WiFi.scanNetworks(false, true));
+  }
+
+
+  // ============================
+  // Reconnect after a lost connection
+  // ============================
+  // Only one attempt runs at a time and it is never interrupted before it failed
+  // or timed out. The Arduino core's own auto reconnect is off, it would interfere.
+
+  const unsigned long retry_delay_ms = 1000;      // Pause before a scan
+  const unsigned long attempt_timeout_ms = 15000; // Incl. getting an IP address
+  const unsigned long scan_timeout_ms = 12000;
+  const int8_t weak_rssi = -70;                   // Look for a better AP below this signal
+
+  enum ConnectionPhase {
+    PHASE_CONNECTED,
+    PHASE_LOST,           // Just lost, wait for the driver to settle
+    PHASE_PAUSE,          // Disconnected, wait before scanning
+    PHASE_SCANNING,
+    PHASE_CONNECTING
+  };
+  ConnectionPhase phase = PHASE_CONNECTED;
+  unsigned long phase_ms = 0;
+  int8_t last_rssi = 0;               // Signal while still connected
+  Timer rssi_timer(5000);
+
+  void setPhase(const ConnectionPhase new_phase) {
+    phase = new_phase;
+    phase_ms = millis();
+  }
+
+  // => Abort what is running and scan after a pause
+  void pauseBeforeScan() {
+    WiFi.disconnect(false, false);
+    setPhase(PHASE_PAUSE);
+  }
+
+  // => Watch the connection and reconnect if it was lost. Never blocks, call from main loop.
+  // @return time since the connection was lost in ms, 0 if connected
+  unsigned long watchConnection() {
+    if (WiFi.isConnected()) {
+      if (phase != PHASE_CONNECTED) {
+        connection.outage_ms = millis() - connection.drop_ms;
+        is_up = true;
+        setPhase(PHASE_CONNECTED);
+        Serial.printf("[WiFi] Reconnected after %lu ms.\n", connection.outage_ms);
+        last_rssi = WiFi.RSSI();
+      } else if (rssi_timer.passed()) {
+        last_rssi = WiFi.RSSI();
+      }
+      return 0;
+    }
+
+    const unsigned long elapsed = millis() - phase_ms;
+    switch (phase) {
+      case PHASE_CONNECTED:
+        if (is_up) {
+          // No disconnect event, e.g. IP address lost
+          is_up = false;
+          connection.drop_reason = 0;
+        }
+        connection.drop_ms = millis();
+        ++connection.drops;
+        Serial.println("[WiFi] Connection lost! Reconnecting...");
+        setPhase(PHASE_LOST);
+        break;
+
+      case PHASE_LOST:
+        if (elapsed < 500) break;
+        if (last_rssi < weak_rssi) {
+          pauseBeforeScan();
+          break;
+        }
+        // Fastest way back: same access point, without a scan
+        WiFi.disconnect(false, false);
+        attempt_failed = false;
+        WiFi.begin();
+        setPhase(PHASE_CONNECTING);
+        break;
+
+      case PHASE_PAUSE:
+        if (elapsed < retry_delay_ms) break;
+        WiFi.scanNetworks(true, true);
+        setPhase(PHASE_SCANNING);
+        break;
+
+      case PHASE_SCANNING: {
+        const int16_t n = WiFi.scanComplete();
+        if (n == WIFI_SCAN_RUNNING && elapsed < scan_timeout_ms) break;
+        connectFromScan(n);
+        setPhase(PHASE_CONNECTING);
+        break;
+      }
+
+      case PHASE_CONNECTING:
+        if (attempt_failed || elapsed >= attempt_timeout_ms) {
+          Serial.printf("[WiFi] Reconnect failed, last reason: %u (%s)\n", last_disconnect_reason,
+                        WiFi.disconnectReasonName((wifi_err_reason_t) last_disconnect_reason));
+          pauseBeforeScan();
+        }
+        break;
+    }
+    return max(millis() - connection.drop_ms, 1ul);
   }
 
   // =================================================
@@ -346,7 +461,7 @@ namespace WiFiFunctions {
       if (n_try >= 99) {
         Serial.println("[WiFi] Failed to connect 99 times. Rebooting device.");
         delay(1000);
-        ESP.restart();
+        Diagnostics::restart(Diagnostics::CAUSE_WIFI_LOST);
       }
     }
 
@@ -363,9 +478,9 @@ namespace WiFiFunctions {
     Serial.print("] Connection established. IP: ");
     Serial.println(WiFi.localIP());
 
-    // Allow the core to reconnect by itself from now on (same AP),
-    // the main loop rescans for the strongest AP if that fails
-    WiFi.setAutoReconnect(true);
+    // From now on watchConnection() handles a loss of the connection
+    last_rssi = WiFi.RSSI();
+    is_up = true;
 
     initMDNS();
     return true;
@@ -493,7 +608,7 @@ namespace WiFiFunctions {
                  wifi_config.ssid.c_str(), wifi_config.bssid.c_str());
         request->send(200, "text/plain", msg);
         delay(2000);
-        ESP.restart();
+        Diagnostics::restart(Diagnostics::CAUSE_WIFI_SETUP);
       } else {
         // Could not receive/save credentials
         alert += "Fehler: Die Netzwerkauswahl konnte nicht übernommen werden!<br>";

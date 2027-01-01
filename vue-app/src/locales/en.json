@@ -111,7 +111,16 @@
       "attention": "ATTENTION",
       "disconnect": "Disconnect",
       "disconnectDscr": "Disconnects and resets the Rotor Controller's network connection.",
-      "alert": "ATTENTION!\nReally disconnect from WiFi network?\n\nThis will delete saved WiFi credentials from the device.\nRemote access won't be possible after disconnect!\nRotorControl has to be set up locally again!"
+      "alert": "ATTENTION!\nReally disconnect from WiFi network?\n\nThis will delete saved WiFi credentials from the device.\nRemote access won't be possible after disconnect!\nRotorControl has to be set up locally again!",
+      "weak": "Weak signal: expect lost packets and connection drops. Check the antenna and the position of the controller.",
+      "accessPoint": "Access point",
+      "channel": "channel",
+      "drops": "Connection drops since reboot",
+      "lastDrop": "Last drop",
+      "minutesAgo": "{n} min ago",
+      "outage": "Duration of the last outage",
+      "dropReason": "Reason of the last drop",
+      "unknown": "unknown"
     },
     "firmware": {
       "title": "Firmware Version",
@@ -146,7 +155,24 @@
       "days": "0 days | 1 day | {count} days",
       "hours": "0 hours | 1 hour | {count} hours",
       "minutes": "0 minutes | 1 minute | {count} minutes",
-      "and": "and"
+      "and": "and",
+      "reason": "Reason",
+      "reasons": {
+        "powerOn": "Power on or reset button",
+        "brownout": "Supply voltage too low",
+        "crash": "Firmware crash",
+        "watchdog": "Watchdog, firmware was stuck",
+        "user": "Requested by a user",
+        "update": "Firmware update",
+        "wifiLost": "WiFi could not be reconnected",
+        "wifiSetup": "WiFi settings changed",
+        "error": "Fatal error at startup",
+        "software": "Restarted by software",
+        "unknown": "unknown"
+      },
+      "stall": "Longest delay in the main loop",
+      "stallDscr": "While the main loop is delayed, rotctld clients get no answer.",
+      "heap": "Free memory (now / lowest)"
     },
     "hostname": {
       "title": "Hostname",

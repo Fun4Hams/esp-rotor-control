@@ -8,6 +8,7 @@
 #include <Timer.h>
 #include <RotorServer.h>
 #include <Users.h>
+#include <Diagnostics.h>
 
 #define MAX_FIRMWARE_SIZE 1638400
 
@@ -171,7 +172,7 @@ namespace Firmware {
             request->send(200, "text/plain", "success");
             Serial.println("[ESP] Restart in 1 second.");
             delay(1000);
-            ESP.restart();
+            Diagnostics::restart(Diagnostics::CAUSE_UPDATE);
         } else {
             request->send(200, "text/plain", Update.errorString());
             wifi_led.blinkBlocking(10, 100ul);
