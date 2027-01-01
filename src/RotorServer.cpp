@@ -6,6 +6,7 @@
 #include <RotorController.h>  // Exposes Global: rotor_ctrl
 #include <WiFiFunctions.h>
 #include <RotorServer.h>
+#include <Diagnostics.h>
 #include <RotorSocket.h>      // Exposes Global: websocket
 #include <Firmware.h>         // Exposes Global: firmware
 #include <Users.h>
@@ -161,7 +162,7 @@ namespace RotorServer {
       if (!Users::require(request, Users::ROLE_ADMIN)) { return; }
       request->send(200);
       delay(1000);
-      ESP.restart();
+      Diagnostics::restart(Diagnostics::CAUSE_USER);
     });
 
 
@@ -177,7 +178,7 @@ namespace RotorServer {
       request->send(200);
       WiFiFunctions::resetCredentials();
       delay(1000);
-      ESP.restart();
+      Diagnostics::restart(Diagnostics::CAUSE_WIFI_SETUP);
     });
 
     // Request a firmware udate

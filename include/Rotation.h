@@ -48,6 +48,8 @@ namespace Rotor {
     private:
         // ADC status, the ADS1115 is shared by all axes
         bool ads_failed = false;
+        uint8_t failed_reads = 0;           // Consecutive reads without an answer
+        unsigned long failed_read_ms = 0;   // Time of the last one
 
         // Axis is in use (the azimuth rotor always is)
         bool enabled = true;
@@ -157,7 +159,10 @@ namespace Rotor {
         void setAngleOffset(const float offset);
 
         // => Return ADC status
-        bool getADCStatus() const { return !ads_failed; }
+        bool getADCStatus() const { return !ads_failed && !isReadFailing(); }
+
+        // => ADC was found at boot, but stopped answering
+        bool isReadFailing() const { return failed_reads >= 3; }
 
         // => Is the axis in use? The azimuth rotor always is.
         bool isEnabled() const { return enabled; }

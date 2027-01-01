@@ -12,6 +12,7 @@
 #include <Pins.h>
 #include <SimpleFS.h>
 #include <WiFiFunctions.h>
+#include <Diagnostics.h>
 #include <RotorController.h>  // Exposes Global: rotor_ctrl
 #include <Settings.h>
 #include <Favorites.h>        // Exposes Global: favorites
@@ -29,7 +30,7 @@
 //#define COUNT_LOOP_CYCLE_TIME
 
 // Software version
-const String version = "0.22.0";
+const String version = "0.23.0";
 
 // ESP ID
 String esp_id = "";
@@ -82,7 +83,7 @@ void fatalError(String err, bool restart = true) {
     delay(2000);
     Serial.println("[ESP] Restart in 10 seconds.");
     delay(10000);
-    ESP.restart();
+    Diagnostics::restart(Diagnostics::CAUSE_ERROR);
   }
 }
 
@@ -102,6 +103,8 @@ void setup() {
   Serial.print("\n\r##########  RotorControl v");
   Serial.print(version);
   Serial.println("  ##########");
+
+  Diagnostics::init();
 
   // Boot cycle counter
   Stats::Counter boot_counter = Stats::Counter("boot");
@@ -220,9 +223,7 @@ void setup() {
 // Timers, that control how often each task in the mainloop is executed
 struct {                          // Intervals
   Timer networkScan{20000};       // 20 s
-  Timer checkWiFi{8000};          // 8 s
-  Timer reconnectTimeout{90000};  // 90 s
-  Timer reboot{86400000 * 3};     // 3 days
+  Timer reconnectBlink{6000};     // 6 s
   Timer multiBtnHold{500};        // 500 ms, 2Hz
   Timer cleanSockets{1000};       // 1 s
   Timer rotorUpdate{40};          // 40 ms, 25 Hz
@@ -233,10 +234,14 @@ struct {                          // Intervals
   Timer loopTimer{1000};          // 1 s
   Timer fwUpdateChecker{50};      // 50 ms, 20 Hz
   Timer onTime{1000 * 60};        // 1 min
+  Timer diagnostics{10000};       // 10 s
   Timer justBootedTimeout{8000};  // 8 s
 } timers;
 
-bool is_reconnecting = false;   // Is WiFi trying to reconnect
+bool is_reconnecting = false;   // WiFi connection is lost, shown on the screen
+bool wifi_lost = false;         // WiFi connection is lost, rotors were stopped
+const unsigned long wifi_lost_stop_ms = 3000;       // Stop rotors after 3 s without WiFi
+const unsigned long wifi_lost_restart_ms = 300000;  // Restart after 5 min without WiFi
 float adc_volts_prev = -1;      // Previous loop ADC-Volts
 bool is_rotating_prev = false;  // Was rotor rotating in previous loop cycle
 float el_adc_volts_prev = -1;   // Same for the elevation rotor
@@ -257,6 +262,8 @@ void loop() {
   #ifdef COUNT_LOOP_CYCLE_TIME
   loopCounter++;
   #endif
+
+  Diagnostics::mark("other");
 
   if (timers.justBootedTimeout.n_passed < 2 && timers.justBootedTimeout.passed()) {
     just_booted = false;
@@ -303,7 +310,7 @@ void loop() {
         wifi_led.blinkBlocking(4, 250ul);
         Serial.println("[BTN] held for 2s. Resetting WiFi credentials and restart.");
         WiFiFunctions::resetCredentials();
-        ESP.restart();
+        Diagnostics::restart(Diagnostics::CAUSE_WIFI_SETUP);
       }
     }
   }
@@ -353,15 +360,28 @@ void loop() {
     }
   }
 
+  // Position unknown, the ADC doesn't answer -> an auto rotation would miss its target
+  if (rotor_ctrl.is_auto_rotating && rotor_ctrl.rotor.isReadFailing()) {
+    Serial.println("[ADC] No position, stopping auto-rotation.");
+    rotor_ctrl.stop();
+  }
+  if (elev_ctrl.is_auto_rotating && elev_ctrl.rotor.isReadFailing()) {
+    Serial.println("[ADC] No position, stopping elevation auto-rotation.");
+    elev_ctrl.stop();
+  }
+  Diagnostics::mark("rotor");
+
   // MQTT: publish state, apply config changes
   if (in_station_mode && !firmware.is_updating) {
     Mqtt::loop();
   }
+  Diagnostics::mark("mqtt");
 
   // Hamlib rotctld: accept clients, execute their commands
   if (in_station_mode && !firmware.is_updating) {
     Rotctld::loop();
   }
+  Diagnostics::mark("rotctld");
 
   // Start a rotation that waited for the reverse delay
   rotor_ctrl.rotor.loop();
@@ -403,42 +423,36 @@ void loop() {
   // ************ WiFi ************
   // ******************************
 
-  // Check for loss of WiFi connection -> stop rotor, try to reconnect
-  if (in_station_mode && timers.checkWiFi.passed()) {
-    if (!WiFi.isConnected()) {
-      // Stop rotors
+  // Reconnect after a loss of the WiFi connection, without blocking the loop
+  if (in_station_mode) {
+    const unsigned long wifi_lost_ms = WiFiFunctions::watchConnection();
+    is_reconnecting = wifi_lost_ms > 0;
+
+    // Stop rotors, they can't be controlled anymore
+    if (!wifi_lost && wifi_lost_ms >= wifi_lost_stop_ms) {
+      wifi_lost = true;
       if (rotor_ctrl.is_rotating) {
         rotor_ctrl.stop();
       }
       if (elev_ctrl.is_rotating) {
         elev_ctrl.stop();
       }
+    } else if (!wifi_lost_ms) {
+      wifi_lost = false;
+    }
 
-      // Start reconnect timeout
-      if (!is_reconnecting) {
-        timers.reconnectTimeout.start();
-        is_reconnecting = true;
-      }
+    if (wifi_lost && timers.reconnectBlink.passed()) {
+      wifi_led.blink(1, 250ul);
+    }
 
-      // Try to reconnect
-      Serial.println("[WiFi] disconnected! Try reconnecting...");
-      wifi_led.blinkBlocking(1, 250ul);
-      WiFiFunctions::reconnect();
+    // Last resort, e.g. if the WiFi driver is stuck
+    if (wifi_lost_ms >= wifi_lost_restart_ms && !firmware.is_updating) {
+      Serial.println("[WiFi] Reconnecting failed! Restarting ESP.");
+      delay(1000);
+      Diagnostics::restart(Diagnostics::CAUSE_WIFI_LOST);
     }
   }
-
-  // Stop timeout if connection was reestablished
-  if (in_station_mode && is_reconnecting && WiFi.isConnected()) {
-    is_reconnecting = false;
-    Serial.println("[WiFi] reconnected.");
-  }
-
-  // Reboot ESP after reconnect timeout
-  if (in_station_mode && is_reconnecting && timers.reconnectTimeout.passed()) {
-    Serial.println("[WiFi] Reconnecting failed! Restarting ESP.");
-    delay(1000);
-    ESP.restart();
-  }
+  Diagnostics::mark("wifi");
 
 
 
@@ -449,6 +463,7 @@ void loop() {
   if (has_screen && timers.updateScreen.passed()) {
     screen.update();
   }
+  Diagnostics::mark("screen");
 
   // Blinking-LED tick
   wifi_led.tick();
@@ -460,15 +475,14 @@ void loop() {
   }
 
 
-  // Reboot ESP after a few days
-  if (in_station_mode && timers.reboot.passed() && !firmware.is_updating) {
-    ESP.restart();
-  }
-
-
   // Send on time regularly
   if (in_station_mode && RotorSocket::clients_connected && timers.onTime.passed()) {
     Settings::sendBootTime();
+  }
+
+  // Send signal strength and diagnostics regularly
+  if (in_station_mode && RotorSocket::clients_connected && timers.diagnostics.passed()) {
+    Diagnostics::send();
   }
 
 
@@ -491,7 +505,7 @@ void loop() {
       if (firmware.timeout.passed()) {
         Serial.println("[ESP] Update error: Connection lost during upload.");
         delay(1000);
-        ESP.restart();
+        Diagnostics::restart(Diagnostics::CAUSE_UPDATE);
       }
     }
 

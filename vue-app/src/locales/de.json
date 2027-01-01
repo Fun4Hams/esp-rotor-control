@@ -111,7 +111,16 @@
       "dscr": "Wird die Verbindung getrennt, ist ein Fernzugriff nicht mehr möglich! Die gespeicherten Zugangsdaten werden gelöscht.",
       "disconnect": "Trennen",
       "disconnectDscr": "Trennt und setzt die Netzwerverbindung des Rotor Controllers zurück.",
-      "alert": "ACHTUNG!\nWirklich die Netzwerkverbindung trennen?\n\nDies löscht das gespeicherte WiFi-Passwort.\nEin Fernzugriff ist dann nicht mehr möglich.\nDer RotorControl muss danach lokal neu eingerichtet werden."
+      "alert": "ACHTUNG!\nWirklich die Netzwerkverbindung trennen?\n\nDies löscht das gespeicherte WiFi-Passwort.\nEin Fernzugriff ist dann nicht mehr möglich.\nDer RotorControl muss danach lokal neu eingerichtet werden.",
+      "weak": "Schwaches Signal: Paketverluste und Verbindungsabbrüche sind zu erwarten. Antenne und Standort des Controllers prüfen.",
+      "accessPoint": "Access Point",
+      "channel": "Kanal",
+      "drops": "Verbindungsabbrüche seit Neustart",
+      "lastDrop": "Letzter Abbruch",
+      "minutesAgo": "vor {n} min",
+      "outage": "Dauer des letzten Ausfalls",
+      "dropReason": "Grund des letzten Abbruchs",
+      "unknown": "unbekannt"
     },
     "reboot": {
       "title": "Neustart",
@@ -124,7 +133,24 @@
       "days": "0 Tagen | 1 Tag | {count} Tagen",
       "hours": "0 Stunden | 1 Stunde | {count} Stunden",
       "minutes": "0 Minuten | 1 Minute | {count} Minuten",
-      "and": "und"
+      "and": "und",
+      "reason": "Grund",
+      "reasons": {
+        "powerOn": "Einschalten oder Reset-Taste",
+        "brownout": "Versorgungsspannung zu niedrig",
+        "crash": "Absturz der Firmware",
+        "watchdog": "Watchdog, Firmware hing",
+        "user": "Von einem Benutzer ausgelöst",
+        "update": "Firmware-Update",
+        "wifiLost": "WLAN-Verbindung nicht wiederhergestellt",
+        "wifiSetup": "WLAN-Einstellungen geändert",
+        "error": "Schwerer Fehler beim Start",
+        "software": "Neustart durch Software",
+        "unknown": "unbekannt"
+      },
+      "stall": "Längste Verzögerung der Hauptschleife",
+      "stallDscr": "Während die Hauptschleife verzögert ist, erhalten rotctld-Clients keine Antwort.",
+      "heap": "Freier Speicher (jetzt / Minimum)"
     },
     "hostname": {
       "title": "Hostname",

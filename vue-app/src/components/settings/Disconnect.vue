@@ -20,7 +20,14 @@
     <template #content>
       <div class="flex-hc gap-one" style="width: 100%">
         <span class="flex-grow no-wrap-ellip larger">{{ settingsStore.settings.ssid }}</span>
-        <span class="smaller">RSSI:&nbsp;{{ settingsStore.settings.rssi }}</span>
+        <span class="smaller" :class="{ alert: isWeak }">RSSI:&nbsp;{{ settingsStore.settings.rssi }}&nbsp;dBm</span>
+      </div>
+      <p class="small alert" v-if="isWeak">{{ $t('settings.network.weak') }}</p>
+      <div class="border-box flex-vst gap-one">
+        <div class="flex-csp gap-one" v-for="row in rows" :key="row.key">
+          <span class="txt-dark">{{ $t('settings.network.' + row.key) }}</span>
+          <span class="r-align">{{ row.value }}</span>
+        </div>
       </div>
       <hr />
       <p class="txt-dark" style="">
@@ -36,7 +43,7 @@ import { deviceUrl } from '@/basePath';
 import SettingCard from '@/components/settings/SettingCard.vue';
 import { useSettingsStore } from '@/stores/settings';
 import { useRouter } from 'vue-router';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
@@ -47,6 +54,26 @@ const disconnectBtn = ref(null);
 const waitingForDisconnect = ref(false);
 
 const demo = (import.meta.env.MODE === 'demo') ? true : false;
+
+// Below this signal packets get lost regularly
+const isWeak = computed(() => Number(settingsStore.settings.rssi) < -75);
+
+// Access point and last loss of the connection
+const rows = computed(() => {
+  const s = settingsStore.settings;
+  const list = [
+    { key: 'accessPoint', value: s.wifiBssid ? `${s.wifiBssid} (${t('settings.network.channel')} ${s.wifiChannel})` : '--' },
+    { key: 'drops', value: s.wifiDrops }
+  ];
+  if (s.wifiDrops > 0) {
+    list.push(
+      { key: 'lastDrop', value: t('settings.network.minutesAgo', { n: s.wifiDropMinutes }) },
+      { key: 'outage', value: `${s.wifiOutageSeconds} s` },
+      { key: 'dropReason', value: s.wifiDropReason || t('settings.network.unknown') }
+    );
+  }
+  return list;
+});
 
 // Request confirmation before sending disconnect request
 function disconnect(event) {

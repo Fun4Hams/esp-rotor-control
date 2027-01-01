@@ -12,6 +12,7 @@
 #include <Mqtt.h>
 #include <Rotctld.h>
 #include <Users.h>
+#include <Diagnostics.h>
 
 #define SOCKET_URL "/ws"
 
@@ -56,6 +57,7 @@ namespace RotorSocket {
 
         websocket.textAll(lock_msg);
         Settings::sendSettings();
+        Diagnostics::send();
         Mqtt::sendSettings();
         Rotctld::sendSettings();
         Pins::send();

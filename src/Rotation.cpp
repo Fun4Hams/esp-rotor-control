@@ -95,6 +95,22 @@ namespace Rotor {
             }
             return ads_ok;
         }
+
+        // => Read an input, ads_mutex must be locked. The library's readADC_SingleEnded()
+        // waits forever if the ADC stops answering on the I2C bus, which blocks the main loop.
+        // @return false if there was no result in time
+        bool readADS(const uint8_t channel, int16_t &value) {
+            ads.startADCReading(MUX_BY_CHANNEL[channel], false);
+            // A conversion takes 8 ms at the default rate of 128 SPS
+            const unsigned long start_ms = millis();
+            while (!ads.conversionComplete()) {
+                if (millis() - start_ms > 30) {
+                    return false;
+                }
+            }
+            value = ads.getLastConversionResults();
+            return true;
+        }
     }
 
     // *****************************
@@ -552,10 +568,24 @@ namespace Rotor {
     // => Read ADC and update last rotor position values
     void Rotation::update() {
         if (enabled && !ads_failed) {
+            // Don't waste time on an ADC that stopped answering, retry once per second
+            if (isReadFailing() && millis() - failed_read_ms < 1000) {
+                return;
+            }
+
             // Read ADC and compute volts
             {
                 std::lock_guard<std::mutex> lock(ads_mutex);
-                last_adc_value = ads.readADC_SingleEnded(adc_channel);
+                int16_t value;
+                if (!readADS(adc_channel, value)) {
+                    failed_read_ms = millis();
+                    if (failed_reads < 3 && ++failed_reads == 3) {
+                        Serial.println("[ADC] ADS1115 stopped answering!");
+                    }
+                    return;
+                }
+                failed_reads = 0;
+                last_adc_value = value;
                 last_adc_volts = ads.computeVolts(last_adc_value);
             }
             last_ms = millis();
