@@ -7,6 +7,7 @@
 - Remotely control rotator from a modern browser.  
 - Support for multiple users to control the same rotor.
   - Users can temporarily lock the rotor for others.  
+- Position lock that blocks every rotation, e.g. while the mast is lowered (see [Position Lock](#position-lock)).
 - Modern, easy-to-use user interface with:
   - Language support in English and German.
   - Multiple color themes for personalization.  
@@ -227,13 +228,18 @@ Enable it under `Settings > Features > Elevation Rotor` and choose the ADS1115 i
 
 The elevation rotor has its own rotation range (default 0° to 90°, start -90° to 0°, end 45° to 180° for rotors that flip over), reverse delay, PWM setting and frequency, calibration and voltage divider (`Settings > Calibration > Elevation`). Smooth acceleration applies to both rotors. The main page shows an elevation gauge with up/down buttons (or Page Up / Page Down), a target input and, with a speed output, a speed slider. Favorites can store an elevation, too.
 
+## Position Lock
+The `Position Lock` switch on the main page protects the rotor from turning, e.g. while the mast is lowered. Locking stops both rotors and blocks every rotation on the controller itself, no matter where the command comes from: web UI, MQTT or rotctld. Stop commands keep working. The state is stored on the device, so the rotor stays locked after a restart or power loss until the lock is released in the web UI. Any user with the role *Rotate* or *Admin* can lock and release it.
+
+While locked, the compass and the display (`LK`) show it, MQTT reports `positionLocked` in `<base>/state`, and rotctld answers movement commands with `RPRT -22` (access denied). The lock only covers this controller: the buttons of the rotator's own control unit still work.
+
 ## Users & Roles
 Several users can log in to the UI, each with one role:
 
 | Role | Can do |
 |---|---|
 | View only | See the rotor position and state. |
-| Rotate | Everything of *View only*, plus control the rotor (manual and automatic rotation, speed, favorites, lock) and the local UI and feature settings. |
+| Rotate | Everything of *View only*, plus control the rotor (manual and automatic rotation, speed, favorites, lock, position lock) and the local UI and feature settings. |
 | Admin | Everything, incl. system settings, calibration, I/O pins, MQTT, rotctld, user management, reboot, disconnect and firmware updates. |
 
 Admins manage users under `Settings > Users` (up to 8 users). The controller enforces the roles on every HTTP route and on every WebSocket message, the UI only hides what a role can't use. The last admin can't be deleted or demoted.
@@ -272,7 +278,7 @@ RotorControl can publish its state to an MQTT broker and be controlled through i
 | Topic | Direction | Payload |
 |---|---|---|
 | `<base>/status` | out, retained | `online` / `offline` (last will) |
-| `<base>/state` | out, retained | JSON: `angle`, `rotation` (-1/0/1), `direction` (`ccw`/`stop`/`cw`), `autoRotating`, `target`, `speed`, `currentSpeed`, `angularSpeed`, `adcVolts`, `rotorVolts`, `adcOk`, `screenOk`, `rssi`, `uptime`, `version` |
+| `<base>/state` | out, retained | JSON: `angle`, `rotation` (-1/0/1), `direction` (`ccw`/`stop`/`cw`), `autoRotating`, `target`, `speed`, `currentSpeed`, `angularSpeed`, `positionLocked`, `adcVolts`, `rotorVolts`, `adcOk`, `screenOk`, `rssi`, `uptime`, `version` |
 | `<base>/angle` | out, retained | angle in degrees, e.g. `182.4` |
 | `<base>/cmd` | in | JSON like the UI: `{"target": 180}`, `{"target": 10, "useOverlap": false, "useSmoothSpeed": false}`, `{"rotation": 1}`, `{"rotation": 0}`, `{"speed": 60}` |
 | `<base>/set/target` | in | angle in degrees within the rotation range (default 0 to 450) |

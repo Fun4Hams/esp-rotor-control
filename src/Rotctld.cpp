@@ -11,6 +11,7 @@
 #include <RotorController.h>    // Exposes Global: rotor_ctrl
 #include <RotorSocket.h>        // Exposes Global: websocket
 #include <RotorServer.h>        // Exposes Global: rotor_server
+#include <PositionLock.h>
 
 #define ROTCTLD_PREFS_KEY "rotctldPrefs"
 #define ROTCTLD_MAX_CLIENTS 4
@@ -200,7 +201,7 @@ namespace Rotctld {
         }
 
         int setPosition(float az, float el) override {
-            if (!config.allow_control) {
+            if (!config.allow_control || PositionLock::isLocked()) {
                 return RIG_EACCESS;
             }
             // Accept -180..180 as sent by some clients: map an azimuth outside
@@ -247,7 +248,7 @@ namespace Rotctld {
         }
 
         int park() override {
-            if (!config.allow_control) {
+            if (!config.allow_control || PositionLock::isLocked()) {
                 return RIG_EACCESS;
             }
             // Park position may be outside of a since reduced rotation range
@@ -274,7 +275,7 @@ namespace Rotctld {
         }
 
         int move(int direction, int speed) override {
-            if (!config.allow_control) {
+            if (!config.allow_control || PositionLock::isLocked()) {
                 return RIG_EACCESS;
             }
             int az_dir = -1;    // 0 CCW, 1 CW

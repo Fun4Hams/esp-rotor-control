@@ -76,6 +76,14 @@
     "locked": "locked",
     "namePlaceholder": "Your name"
   },
+  "positionLock": {
+    "title": "Position Lock",
+    "dscr": "Protects the rotor from turning, e.g. while the mast is lowered. Blocks all controls incl. MQTT and rotctld, and stays active after a restart.",
+    "locked": "Position locked",
+    "unlocked": "Position not locked",
+    "releaseConfirm": "Release the position lock? The rotor can then be turned again.",
+    "notSaved": "The controller could not save this state. It is lost after a restart."
+  },
   "favorites": {
     "title": "Favorites",
     "dscr": "Create up to 10 favorites that can be accessed automatically at the touch of a button.",

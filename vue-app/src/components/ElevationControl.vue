@@ -8,7 +8,7 @@
         <svg
           ref="gauge"
           class="gauge"
-          :class="{ interactive: isInteractive, locked: props.interactive && settingsStore.isLockedByElse }"
+          :class="{ interactive: isInteractive, locked: props.interactive && settingsStore.isRotationBlocked }"
           :viewBox="viewBox"
           @click="requestFromPointer"
           @mousemove="trackPointer"
@@ -106,7 +106,7 @@
             @touchcancel.prevent="stop()"
             @keydown.space.prevent="moveKeyDown(-1)"
             @keyup.space.prevent="stopKeyDown()"
-            :disabled="settingsStore.isLockedByElse"
+            :disabled="settingsStore.isRotationBlocked"
           >
             <Icon icon="fa-solid fa-arrow-down" />
           </button>
@@ -133,7 +133,7 @@
             @touchcancel.prevent="stop()"
             @keydown.space.prevent="moveKeyDown(1)"
             @keyup.space.prevent="stopKeyDown()"
-            :disabled="settingsStore.isLockedByElse"
+            :disabled="settingsStore.isRotationBlocked"
           >
             <Icon icon="fa-solid fa-arrow-up" />
           </button>
@@ -150,13 +150,13 @@
             :min="minAngle"
             :max="maxAngle"
             :placeholder="$t('elevation.gotoPlaceholder', { min: minAngle, max: maxAngle })"
-            :disabled="settingsStore.isLockedByElse"
+            :disabled="settingsStore.isRotationBlocked"
             @keyup.enter="gotoTarget()"
           />
           <button
             class="btn-std-resp bold"
             :title="$t('elevation.gotoDscr')"
-            :disabled="settingsStore.isLockedByElse || !isGotoValid"
+            :disabled="settingsStore.isRotationBlocked || !isGotoValid"
             @click="gotoTarget()"
           >
             <Icon icon="fa-solid fa-play" />
@@ -193,7 +193,7 @@
 import CardCollapsable from '@/components/CardCollapsable.vue';
 import ShakeOnToggle from '@/components/ShakeOnToggle.vue';
 
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useEventListener } from '@vueuse/core';
 
 import { useUmbrellaStore } from '@/stores/umbrella';
@@ -214,7 +214,7 @@ const props = defineProps({
 const rotor = rotorStore.elRotor;
 const minAngle = computed(() => settingsStore.settings.elMinAngle);
 const maxAngle = computed(() => settingsStore.settings.elMaxAngle);
-const isInteractive = computed(() => props.interactive && !settingsStore.isLockedByElse);
+const isInteractive = computed(() => props.interactive && !settingsStore.isRotationBlocked);
 const hasSpeedControl = computed(
   () => settingsStore.settings.elUsePWM || settingsStore.settings.elHasDAC
 );
@@ -347,8 +347,19 @@ function gotoTarget() {
 const isDownPressed = ref(false);
 const isUpPressed = ref(false);
 
+// Position was locked while a button is held: its release event never arrives
+watch(
+  () => settingsStore.isRotationBlocked,
+  (blocked) => {
+    if (blocked) {
+      isDownPressed.value = false;
+      isUpPressed.value = false;
+    }
+  }
+);
+
 function move(dir) {
-  if (!settingsStore.isLockedByElse) {
+  if (!settingsStore.isRotationBlocked) {
     umbrellaStore.sendElRotation(0);
     isDownPressed.value = dir < 0;
     isUpPressed.value = dir > 0;

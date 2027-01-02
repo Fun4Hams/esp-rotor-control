@@ -14,7 +14,7 @@
         @touchcancel.prevent="stopRotation()"
         @keydown.space.prevent="startRotationKeyDown(0)"
         @keyup.space.prevent="stopRotationKeyDown()"
-        :disabled="settingsStore.isLockedByElse"
+        :disabled="settingsStore.isRotationBlocked"
       >
         <Icon icon="fa-solid fa-rotate-left" />
       </button>
@@ -41,7 +41,7 @@
         @touchcancel.prevent="stopRotation()"
         @keydown.space.prevent="startRotationKeyDown(1)"
         @keyup.space.prevent="stopRotationKeyDown()"
-        :disabled="settingsStore.isLockedByElse"
+        :disabled="settingsStore.isRotationBlocked"
       >
         <Icon icon="fa-solid fa-rotate-right" />
       </button>
@@ -52,7 +52,7 @@
 <script setup>
 import CardCollapsable from '@/components/CardCollapsable.vue';
 
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { useEventListener } from '@vueuse/core';
 
 import { useUmbrellaStore } from '@/stores/umbrella';
@@ -66,8 +66,19 @@ const uiStore = useUIStore();
 const isLeftBtnPressed = ref(false);
 const isRightBtnPressed = ref(false);
 
+// Position was locked while a button is held: its release event never arrives
+watch(
+  () => settingsStore.isRotationBlocked,
+  (blocked) => {
+    if (blocked) {
+      isLeftBtnPressed.value = false;
+      isRightBtnPressed.value = false;
+    }
+  }
+);
+
 function rotateLeft() {
-  if (!settingsStore.isLockedByElse) {
+  if (!settingsStore.isRotationBlocked) {
     umbrellaStore.sendRotation(0);
     isLeftBtnPressed.value = true;
     umbrellaStore.sendRotation(-1);
@@ -75,7 +86,7 @@ function rotateLeft() {
 }
 
 function rotateRight() {
-  if (!settingsStore.isLockedByElse) {
+  if (!settingsStore.isRotationBlocked) {
     umbrellaStore.sendRotation(0);
     isRightBtnPressed.value = true;
     umbrellaStore.sendRotation(1);

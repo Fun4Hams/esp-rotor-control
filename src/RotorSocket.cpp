@@ -13,6 +13,7 @@
 #include <Rotctld.h>
 #include <Users.h>
 #include <Diagnostics.h>
+#include <PositionLock.h>
 
 #define SOCKET_URL "/ws"
 
@@ -56,6 +57,7 @@ namespace RotorSocket {
         // -----
 
         websocket.textAll(lock_msg);
+        PositionLock::send();
         Settings::sendSettings();
         Diagnostics::send();
         Mqtt::sendSettings();
@@ -129,7 +131,8 @@ namespace RotorSocket {
   // => Minimum role needed to send a message type
   Users::Role requiredRole(const String &identifier) {
     if (identifier == MSG_ID_ROTOR || identifier == MSG_ID_EL_ROTOR ||
-        identifier == MSG_ID_LOCK || identifier == MSG_ID_FAVORITES) {
+        identifier == MSG_ID_LOCK || identifier == MSG_ID_POSLOCK ||
+        identifier == MSG_ID_FAVORITES) {
       return Users::ROLE_ROTATE;
     }
     // Calibration, settings, pins, users and anything unknown
@@ -260,6 +263,12 @@ namespace RotorSocket {
     // -----------------------------
     if (identifier == MSG_ID_ROTOR || identifier == MSG_ID_EL_ROTOR) {
       receiveRotor(identifier == MSG_ID_ROTOR ? rotor_ctrl : elev_ctrl, msg + sep_idx + 1);
+    }
+
+    // ----- POSITION LOCK -----
+    // -------------------------
+    if (identifier == MSG_ID_POSLOCK) {
+      PositionLock::receive(msg + sep_idx + 1);
     }
 
     // ----- CALIBRATION -----

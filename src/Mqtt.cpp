@@ -11,6 +11,7 @@
 #include <Timer.h>
 #include <RotorController.h>    // Exposes Global: rotor_ctrl
 #include <RotorSocket.h>        // Exposes Global: websocket
+#include <PositionLock.h>
 
 #define MQTT_PREFS_KEY "mqttPrefs"
 #define MQTT_MAX_HOST_LENGTH 64
@@ -52,6 +53,7 @@ namespace Mqtt {
         bool el_auto_rotating = false;
         float el_target = -1.0f;
         uint8_t el_speed = 255;
+        bool position_locked = false;
     } last;
 
     Timer publishCheck(250);        // Check for state changes, 4 Hz
@@ -308,6 +310,8 @@ namespace Mqtt {
         doc["speed"] = rotor_ctrl.max_speed;
         doc["currentSpeed"] = rotor_ctrl.current_speed;
         doc["angularSpeed"] = round(rotor_ctrl.angular_speed * 10.0) / 10.0;
+        const bool position_locked = PositionLock::isLocked();
+        doc["positionLocked"] = position_locked;
         doc["adcVolts"] = round(rotor_ctrl.rotor.last_adc_volts * 10000.0) / 10000.0;
         doc["rotorVolts"] = round(rotor_ctrl.rotor.getRotorVolts() * 1000.0) / 1000.0;
         doc["adcOk"] = rotor_ctrl.rotor.getADCStatus();
@@ -351,6 +355,8 @@ namespace Mqtt {
         last.el_target = el_target;
         last.el_speed = elev_ctrl.max_speed;
 
+        last.position_locked = position_locked;
+
         last.angle = angle;
         last.rotation = rotation;
         last.auto_rotating = auto_rotating;
@@ -366,6 +372,7 @@ namespace Mqtt {
                rotor_ctrl.is_auto_rotating != last.auto_rotating ||
                (rotor_ctrl.is_auto_rotating && rotor_ctrl.auto_rotation_target != last.target) ||
                rotor_ctrl.max_speed != last.speed ||
+               PositionLock::isLocked() != last.position_locked ||
                elev_ctrl.isEnabled() != last.el_enabled ||
                (elev_ctrl.isEnabled() &&
                 (abs(elev_ctrl.rotor.last_angle - last.el_angle) >= 0.5f ||

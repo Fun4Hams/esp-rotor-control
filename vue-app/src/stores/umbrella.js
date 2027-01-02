@@ -123,6 +123,7 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         elCalibration: 'EL_CALIBRATION',
         favorites: 'FAVORITES',
         lock: 'LOCK',
+        positionLock: 'POSLOCK',
         pins: 'PINS',
         auth: 'AUTH',
         users: 'USERS'
@@ -138,6 +139,7 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         [identifiers.elCalibration]: (msg) => receiveAxisMsg(msg, settingsStore.elCalibration, 'elevation calibration'),
         [identifiers.favorites]: receiveFavoritesMsg,
         [identifiers.lock]: receiveLockMsg,
+        [identifiers.positionLock]: (msg) => receiveAxisMsg(msg, settingsStore.positionLock, 'position lock'),
         [identifiers.pins]: receivePinsMsg,
         [identifiers.auth]: receiveAuthMsg,
         [identifiers.users]: receiveUsersMsg
@@ -175,7 +177,7 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         }
     }
 
-    // Receiver for elevation messages, same keys as for the azimuth rotor
+    // Receiver for messages whose keys are copied to a store object, e.g. elevation rotor
     function receiveAxisMsg(msg, target, name) {
         const parsedMsg = JSON.parse(msg);
         for (let key in parsedMsg) {
@@ -331,6 +333,10 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendMsg(identifiers.lock, settingsStore.getLockMsg);
     }
 
+    function sendPositionLock(locked) {
+        sendMsg(identifiers.positionLock, JSON.stringify({ locked }));
+    }
+
     function sendScreen() {
         sendMsg(identifiers.settings, settingsStore.getScreenMsg);
     }
@@ -375,6 +381,7 @@ export const useUmbrellaStore = defineStore('umbrella', () => {
         sendFavorites,
         resetFavorites,
         sendLock,
+        sendPositionLock,
         sendScreen,
         sendRotorSettings,
         sendPWMFreq,

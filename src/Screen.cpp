@@ -14,6 +14,7 @@
 #include <RotorServer.h>        // Exposes Global: server
 #include <RotorSocket.h>        // Expose Global: websocket
 #include <AppIndex.h>
+#include <PositionLock.h>
 
 #define SCREEN_ADDRESS 0x3C
 #define SPLASHSCREEN_TIMEOUT 2000
@@ -252,8 +253,11 @@ namespace Screen {
             screen->print("OL");
         }
 
-        // Auto rotation indicator
-        if (rotor_ctrl.is_auto_rotating || elev_ctrl.is_auto_rotating) {
+        // Position lock or auto rotation indicator
+        if (PositionLock::isLocked()) {
+            screen->setCursor(113, 40);
+            screen->print("LK");
+        } else if (rotor_ctrl.is_auto_rotating || elev_ctrl.is_auto_rotating) {
             screen->setCursor(113, 40);
             screen->print("AR");
         }

@@ -186,8 +186,8 @@ namespace Rotor {
         // => Get current rotor angle, a new value is pulled from ADC
         float getAngle();
 
-        // => Start rotation in given direction
-        void startRotation(const uint8_t dir);
+        // => Start rotation in given direction, false if the position lock is active
+        bool startRotation(const uint8_t dir);
 
         // => Stop rotor
         void stopRotor();
